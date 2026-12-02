@@ -168,3 +168,25 @@ func TestBaseURL(t *testing.T) {
 		}
 	}
 }
+
+// 設定例の仮の値のままでは起動しない.
+func TestPlaceholders(t *testing.T) {
+	for _, tc := range []struct{ yaml, want string }{
+		{strings.Replace(minimal, "0123456789abcdef", "change-me-to-a-long-random-string", 1), "session.secret"},
+		{strings.Replace(minimal, "  user: u", "  user: u\n  password: xxxxxxxx", 1), "database.password"},
+		{minimal + "login:\n  enable_google_auth: true\n  google_app_secret: xxxxxxxx\n", "login.google_app_secret"},
+		{minimal + "apkfile:\n  kspass: pass:xxxxxxxx\n", "apkfile.kspass"},
+	} {
+		if _, err := Parse([]byte(tc.yaml)); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("err = %v, want containing %q", err, tc.want)
+		}
+	}
+	// 設定例そのものは起動しない (session.secret などを書き換える必要がある)
+	b, err := os.ReadFile("../../config.sample.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Parse(b); err == nil || !strings.Contains(err.Error(), "session.secret") {
+		t.Errorf("config.sample.yml: err = %v", err)
+	}
+}

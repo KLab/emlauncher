@@ -204,7 +204,7 @@ func (s *Service) Upload(ctx context.Context, appID int64, f LocalFile, opts Upl
 	if err != nil {
 		return PackageDetail{}, err
 	}
-	return s.commitPackage(ctx, appID, sp, np)
+	return s.commitPackage(ctx, appID, sp, np, true)
 }
 
 // StagedUpload は画面のアップロードの 1 段階目の結果 (ajax の応答).
@@ -263,7 +263,8 @@ func (s *Service) CommitUpload(ctx context.Context, appID int64, su StagedUpload
 		}
 		sp.Attached = append(sp.Attached, sf)
 	}
-	d, err := s.commitPackage(ctx, appID, sp, np)
+	// 一時ファイルは画面が送り直せるよう, 失敗しても消さない (PHP 版と同じ. 残っても害は無い)
+	d, err := s.commitPackage(ctx, appID, sp, np, false)
 	return d.Package, err
 }
 
@@ -286,7 +287,8 @@ func (s *Service) stagedFile(ctx context.Context, tempName, name, fileType strin
 
 // commitPackage はアプリをロックしてパッケージの行を作り, 一時ファイルを正式なキーに移す.
 // 失敗したら一時ファイルと移したファイルを消す.
-func (s *Service) commitPackage(ctx context.Context, appID int64, sp stagedPackage, np NewPackage) (PackageDetail, error) {
+// ownTemps なら, 失敗したときに一時ファイルも消す (API: 一時ファイルはこの呼び出しで作ったもの).
+func (s *Service) commitPackage(ctx context.Context, appID int64, sp stagedPackage, np NewPackage, ownTemps bool) (PackageDetail, error) {
 	var d PackageDetail
 	var moved []string
 	err := s.inUploadTx(ctx, func(q *db.Queries) error {
@@ -319,7 +321,7 @@ func (s *Service) commitPackage(ctx context.Context, appID int64, sp stagedPacka
 		if err != nil {
 			return err
 		}
-		if err := setPackageTags(ctx, q, p.ID, tags); err != nil {
+		if err := insertPackageTags(ctx, q, p.ID, tags); err != nil {
 			return err
 		}
 		d = PackageDetail{Package: p, Tags: tags, Attached: []db.AttachedFile{}}
@@ -345,14 +347,20 @@ func (s *Service) commitPackage(ctx context.Context, appID int64, sp stagedPacka
 		return touchLastUpload(ctx, q, app, sql.NullTime{Time: now, Valid: true})
 	})
 	if err != nil {
-		s.deleteFiles(ctx, append(moved, sp.tempKeys()...)...)
+		s.deleteFiles(ctx, moved...)
+		if ownTemps {
+			s.deleteFiles(ctx, sp.tempKeys()...)
+		}
 		if errors.Is(err, ErrNotFound) {
 			return PackageDetail{}, err
 		}
 		return PackageDetail{}, fmt.Errorf("upload: %w", err)
 	}
 	if np.Notify {
-		if err := s.notifyUpload(ctx, appID, d, np.BaseURL); err != nil {
+		// 登録は済んでいるので, クライアントが切断しても通知は送る
+		nctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), notifyTimeout)
+		defer cancel()
+		if err := s.notifyUpload(nctx, appID, d, np.BaseURL); err != nil {
 			// 通知できなくてもアップロードは成功にする
 			s.log.Error("upload notification", "app_id", appID, "package_id", d.ID, "err", err)
 		}

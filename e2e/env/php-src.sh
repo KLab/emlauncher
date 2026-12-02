@@ -11,13 +11,26 @@ ref="${1:-${E2E_PHP_REF:-26ea3e55b581272452e0ab14accfb4748d100a07}}"
 dst="$(cd .. && pwd)/.work/php-src"
 g() { git -c safe.directory="*" "$@"; }
 
-repo="$(g rev-parse --show-toplevel)"
+if ! repo="$(g rev-parse --show-toplevel 2>/dev/null)"; then
+	echo "php-src: $(pwd) is not inside a git repository (clone the repository with git to run the E2E tests)" >&2
+	exit 1
+fi
 if ! commit="$(g -C "$repo" rev-parse --verify --quiet "${ref}^{commit}")"; then
 	repo="$(cd .. && pwd)/.work/php-repo"
+	url="${E2E_PHP_REPO:-https://github.com/KLab/emlauncher.git}"
 	if [ ! -d "$repo" ]; then
-		g clone -q --bare --filter=blob:none "${E2E_PHP_REPO:-https://github.com/KLab/emlauncher.git}" "$repo"
+		g clone -q --bare --filter=blob:none "$url" "$repo"
 	fi
-	commit="$(g -C "$repo" rev-parse --verify "${ref}^{commit}")"
+	if ! commit="$(g -C "$repo" rev-parse --verify --quiet "${ref}^{commit}")"; then
+		# 取得済みの複製に無い ref (後から追加されたコミットなど) は取得し直す
+		echo "php-src: fetching ${ref} from ${url}"
+		g -C "$repo" fetch -q --filter=blob:none "$url" "+refs/heads/*:refs/heads/*" "+refs/tags/*:refs/tags/*" || true
+		g -C "$repo" fetch -q --filter=blob:none "$url" "$ref" 2>/dev/null || true
+		if ! commit="$(g -C "$repo" rev-parse --verify --quiet "${ref}^{commit}")"; then
+			echo "php-src: ${ref} not found in this repository nor in ${url}" >&2
+			exit 1
+		fi
+	fi
 fi
 
 if [ -f "$dst/.ref" ] && [ "$(cat "$dst/.ref")" = "$commit" ]; then

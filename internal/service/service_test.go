@@ -298,3 +298,27 @@ func TestInstallToken(t *testing.T) {
 		t.Fatalf("unknown token: %v", err)
 	}
 }
+
+// 画面のアップロードの登録に失敗しても, 送り直せるよう一時ファイルは消さない.
+func TestCommitUploadKeepsTempOnFailure(t *testing.T) {
+	e := newTestService(t)
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "f")
+	if err := os.WriteFile(path, []byte("data"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	su, err := e.StageUpload(ctx, LocalFile{Path: path, Name: "a.txt", Size: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.CommitUpload(ctx, 0, su, NewPackage{Title: "t"}); err == nil {
+		t.Fatal("commit to a missing app succeeded")
+	}
+	if !e.exists(tempKey(su.TempName)) {
+		t.Fatal("temp file was deleted")
+	}
+	app := e.createApp(t, randstr.New(8)+"@example.com")
+	if _, err := e.CommitUpload(ctx, app.ID, su, NewPackage{Title: "t", Tags: []string{"a"}}); err != nil {
+		t.Fatalf("resubmit: %v", err)
+	}
+}

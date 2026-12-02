@@ -203,6 +203,7 @@ func (c *Config) prepare() error {
 	if len(c.Session.Secret) < 16 {
 		errs = append(errs, errors.New("session.secret: must be at least 16 characters"))
 	}
+	errs = append(errs, c.checkPlaceholders()...)
 
 	switch c.StorageClass {
 	case StorageS3:
@@ -296,4 +297,36 @@ func (c *Config) prepareBaseURL() error {
 	}
 	c.BaseURL = u.Scheme + "://" + u.Host
 	return nil
+}
+
+// samplePlaceholder は config.sample.yml の秘密の値の仮の値. そのまま使うと誰でも推測できるので起動しない.
+const (
+	sampleSessionSecret = "change-me-to-a-long-random-string"
+	samplePassword      = "xxxxxxxx"
+)
+
+// checkPlaceholders は設定例の仮の値が残っていないか確かめる.
+func (c *Config) checkPlaceholders() []error {
+	var errs []error
+	placeholder := func(key, v string) {
+		errs = append(errs, fmt.Errorf("%s: the sample value %q must be replaced", key, v))
+	}
+	if c.Session.Secret == sampleSessionSecret || strings.HasPrefix(c.Session.Secret, "change-me") {
+		placeholder("session.secret", c.Session.Secret)
+	}
+	if c.Database.AuthFile == "" && c.Database.Password == samplePassword {
+		placeholder("database.password", c.Database.Password)
+	}
+	if c.Login.EnableGoogleAuth && c.Login.GoogleAppSecret == samplePassword {
+		placeholder("login.google_app_secret", c.Login.GoogleAppSecret)
+	}
+	if c.Login.EnableAzureADAuth && c.Login.AzureADAppSecret == samplePassword {
+		placeholder("login.azuread_app_secret", c.Login.AzureADAppSecret)
+	}
+	for key, v := range map[string]string{"apkfile.kspass": c.APKFile.KSPass, "apkfile.keypass": c.APKFile.KeyPass} {
+		if v == "pass:"+samplePassword {
+			placeholder(key, v)
+		}
+	}
+	return errs
 }

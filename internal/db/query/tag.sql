@@ -24,5 +24,7 @@ DELETE FROM tag WHERE app_id = ? AND id IN (sqlc.slice('tag_ids'));
 -- name: InsertPackageTag :exec
 INSERT INTO package_tag (package_id, tag_id) VALUES (?, ?);
 
--- name: DeletePackageTags :exec
-DELETE FROM package_tag WHERE package_id = ?;
+-- name: DeletePackageTag :exec
+-- 主キーで 1 行だけ消す (package_id だけの範囲の削除は, 最新のパッケージだと索引の末尾の
+-- 隙間までロックし, 他のアプリのタグ付きのアップロードを待たせるため).
+DELETE FROM package_tag WHERE package_id = ? AND tag_id = ?;

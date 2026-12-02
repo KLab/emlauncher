@@ -7,7 +7,7 @@ This is a Go rewrite of [KLab/emlauncher](https://github.com/KLab/emlauncher) (t
 
 ## Requirements
 
-- MySQL 5.7+ / MariaDB
+- MySQL 5.7 (`grant ... identified by` in `sql/database.sql` does not work on MySQL 8.0; support for 8.0 is planned)
 - memcached
 - Storage: Amazon S3 (or S3 compatible storage), or local disk
 - Java (for bundletool and keytool, to build apk from Android App Bundle (aab))
@@ -32,6 +32,8 @@ Edit the password in [sql/database.sql](sql/database.sql), then create the datab
 mysql -uroot < sql/database.sql
 mysql -uroot emlauncher < sql/tables.sql
 ```
+
+EMLauncher connects to MySQL over TCP (`localhost:3306` even if `database.host` is `localhost`, not a Unix socket). Make sure MySQL accepts TCP connections and the user is allowed to connect from 127.0.0.1 (to use grants for `'emlauncher'@'localhost'` over TCP, keep `skip_name_resolve` disabled, for example).
 
 ### 3. bundletool (for Android App Bundle)
 

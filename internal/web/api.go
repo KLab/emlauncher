@@ -281,8 +281,8 @@ func (s *Server) apiUpload(w http.ResponseWriter, r *http.Request) error {
 func (s *Server) apiPackageList(w http.ResponseWriter, r *http.Request) error {
 	f := formOf(r)
 	app := apiApp(r)
-	limit := min(max(int(f.phpInt("limit", 20)), 0), 100)
-	offset := max(int(f.phpInt("offset", 0)), 0)
+	limit := min(max(int(f.intParam("limit", 20)), 0), 100)
+	offset := max(int(f.intParam("offset", 0)), 0)
 	var names []string
 	for _, t := range splitTags(f.Get("tags")) {
 		if t != "" && !slices.Contains(names, t) {

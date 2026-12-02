@@ -10,12 +10,19 @@ import (
 	"strings"
 )
 
-const deletePackageTags = `-- name: DeletePackageTags :exec
-DELETE FROM package_tag WHERE package_id = ?
+const deletePackageTag = `-- name: DeletePackageTag :exec
+DELETE FROM package_tag WHERE package_id = ? AND tag_id = ?
 `
 
-func (q *Queries) DeletePackageTags(ctx context.Context, packageID int64) error {
-	_, err := q.db.ExecContext(ctx, deletePackageTags, packageID)
+type DeletePackageTagParams struct {
+	PackageID int64
+	TagID     int64
+}
+
+// 主キーで 1 行だけ消す (package_id だけの範囲の削除は, 最新のパッケージだと索引の末尾の
+// 隙間までロックし, 他のアプリのタグ付きのアップロードを待たせるため).
+func (q *Queries) DeletePackageTag(ctx context.Context, arg DeletePackageTagParams) error {
+	_, err := q.db.ExecContext(ctx, deletePackageTag, arg.PackageID, arg.TagID)
 	return err
 }
 

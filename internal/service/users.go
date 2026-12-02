@@ -118,5 +118,9 @@ func (s *Service) ResetPassword(ctx context.Context, key, password string) error
 	if err := s.q.UpdatePasshash(ctx, db.UpdatePasshashParams{Passhash: nullString(passhash.New(password)), Mail: mail}); err != nil {
 		return err
 	}
-	return s.cache.Delete(passwordResetPrefix + key)
+	// パスワードは変わったので, キーを消せなくても成功にする (キーは 30 分で失効する)
+	if err := s.cache.Delete(passwordResetPrefix + key); err != nil {
+		s.log.Error("delete password reset key", "mail", mail, "err", err)
+	}
+	return nil
 }

@@ -14,7 +14,7 @@
 業務処理 (service) と HTTP (web) を分け, 外部サービスとの境界 (DB, ストレージ, memcached, メール) と, アプリ本体に依存しない処理 (パッケージの解析, アイコンの変換など) は小さなパッケージにする.
 
 ```
-go.mod                       モジュール emlauncher
+go.mod                       モジュール github.com/KLab/emlauncher-go
 config.sample.yml            設定例
 sqlc.yaml                    DB アクセスのコードの生成 (sqlc v1.27.0)
 cmd/emlauncher/              HTTP サーバ (tableflip による無停止の再起動)
@@ -95,7 +95,7 @@ JSON のキーは PHP 版と同じ. 数値フィールド（id, file_size など
 ## HTTP
 
 - URL は設定 `base_url` があればそれで, 無ければ `X-Forwarded-Proto` / `X-Forwarded-Host`（無ければ `Host`）を見て組み立てる（`enable_https`, リダイレクト, itms-services の plist URL）.
-- 大きなファイル（最大 7GB）のアップロードは, リクエストを一時ファイル（`TMPDIR`）に流し, S3 にはマルチパートアップロードで送る.
+- 大きなファイル（大きさの上限は設けない. PHP 版の基準の版は 10GB まで）のアップロードは, リクエストを一時ファイル（`TMPDIR`）に流し, S3 にはマルチパートアップロードで送る.
 - テンプレートと静的ファイルはバイナリに埋め込む. 更新は無停止の再起動で行う.
 
 ## 無停止の再起動

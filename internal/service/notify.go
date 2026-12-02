@@ -5,10 +5,14 @@ import (
 	"context"
 	"fmt"
 	"text/template"
+	"time"
 
 	"github.com/KLab/emlauncher-go/internal/db"
 	"github.com/KLab/emlauncher-go/internal/mailer"
 )
+
+// notifyTimeout は通知メールを送る処理の上限 (メールの送信そのものは mailer の上限 1 分).
+const notifyTimeout = 2 * time.Minute
 
 var uploadMail = template.Must(template.New("upload").Parse(
 	`New package "{{.Package.Title}}" was uploaded to "{{.App.Title}}".

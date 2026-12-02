@@ -77,7 +77,7 @@ func (m Message) Bytes() ([]byte, error) {
 	header("From", m.From)
 	header("To", foldAddresses("To", m.To))
 	header("Bcc", foldAddresses("Bcc", m.Bcc))
-	header("Subject", mime.BEncoding.Encode("UTF-8", m.Subject))
+	header("Subject", encodeSubject(m.Subject))
 	header("MIME-Version", "1.0")
 	header("Content-Type", "text/plain; charset=UTF-8")
 	header("Content-Transfer-Encoding", "base64")
@@ -115,3 +115,19 @@ func foldAddresses(name string, addrs []string) string {
 }
 
 func isControl(r rune) bool { return r < 0x20 || r == 0x7f }
+
+// encodeSubject は件名を MIME の encoded-word にする. 長い件名は複数の encoded-word (それぞれ
+// 75 文字以内) になるので, 1 語ずつ折り返して行が長くならないようにする.
+func encodeSubject(subject string) string {
+	enc := mime.BEncoding.Encode("UTF-8", subject)
+	if !strings.HasPrefix(enc, "=?") {
+		return enc // ASCII だけの件名はそのまま
+	}
+	words := strings.Split(enc, " ")
+	folded := strings.Join(words, crlf+" ")
+	if len("Subject: ")+len(words[0]) > maxLineLength {
+		// 最初の語も "Subject:" の行に収まらなければ次の行から始める
+		folded = crlf + " " + folded
+	}
+	return folded
+}

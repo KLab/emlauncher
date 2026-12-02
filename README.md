@@ -7,7 +7,7 @@ EMLauncher
 
 ## 必要なもの
 
-- MySQL 5.7 以降 / MariaDB
+- MySQL 5.7（`sql/database.sql` の `grant ... identified by` は MySQL 8.0 では使えない. 8.0 への対応は今後行う）
 - memcached
 - 保存先: Amazon S3（または S3 互換ストレージ）, もしくはローカルディスク
 - Java（Android App Bundle (aab) から apk を作る bundletool と keytool に使う）
@@ -32,6 +32,8 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o dist/ ./cmd/emlauncher ./cmd/d
 mysql -uroot < sql/database.sql
 mysql -uroot emlauncher < sql/tables.sql
 ```
+
+EMLauncher は MySQL に TCP で接続します（`database.host` が `localhost` でも Unix ソケットではなく `localhost:3306`）. MySQL が TCP の接続を受け付け, ユーザの権限が 127.0.0.1 からの接続を許していることを確かめてください（`'emlauncher'@'localhost'` の権限で TCP から繋ぐには, `skip_name_resolve` を無効にしておくなど）.
 
 ### 3. bundletool（Android App Bundle を扱う場合）
 

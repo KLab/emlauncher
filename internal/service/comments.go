@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	"github.com/KLab/emlauncher-go/internal/db"
 )
@@ -22,8 +23,12 @@ func (s *Service) PostComment(ctx context.Context, appID int64, mail string, pkg
 		}
 		if pkgID != 0 {
 			// 別のアプリのパッケージは対象にしない
-			if p, err := q.GetPackage(ctx, pkgID); err != nil || p.AppID != appID {
+			p, err := q.GetPackage(ctx, pkgID)
+			switch {
+			case errors.Is(err, sql.ErrNoRows) || err == nil && p.AppID != appID:
 				pkgID = 0
+			case err != nil:
+				return err
 			}
 		}
 		last, err := q.MaxCommentNumber(ctx, appID)
@@ -52,7 +57,10 @@ func (s *Service) PostComment(ctx context.Context, appID int64, mail string, pkg
 	if err != nil {
 		return db.Comment{}, err
 	}
-	if err := s.notifyComment(ctx, app, c, baseURL); err != nil {
+	// 投稿は済んでいるので, クライアントが切断しても通知は送る
+	nctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), notifyTimeout)
+	defer cancel()
+	if err := s.notifyComment(nctx, app, c, baseURL); err != nil {
 		s.log.Error("comment notification", "app_id", appID, "err", err)
 	}
 	return c, nil

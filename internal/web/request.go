@@ -148,6 +148,13 @@ func (s *Server) withBaseURL(next http.Handler) http.Handler {
 	})
 }
 
+// postFormOf は POST の本文のパラメータだけ ($_POST). 状態を変える画面の操作は値をここから読み,
+// 別のサイトからの GET のリンクでは変えられないようにする. 対象を選ぶ id などは formOf でよい.
+func postFormOf(r *http.Request) *form {
+	f := formOf(r)
+	return &form{Values: f.post, post: f.post, files: f.files}
+}
+
 // formOf はリクエストのパラメータ (withForm で読んだもの).
 func formOf(r *http.Request) *form {
 	if f, ok := r.Context().Value(ctxForm).(*form); ok {
@@ -161,7 +168,7 @@ func formOf(r *http.Request) *form {
 func (s *Server) withForm(onError func(http.ResponseWriter, *http.Request, error), check fileCheck) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			f, err := parseForm(w, r, check)
+			f, err := parseForm(w, r, onlyFileRoutes(check))
 			if err != nil {
 				onError(w, r, err)
 				return
@@ -183,18 +190,10 @@ func withUser(r *http.Request, mail string) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), ctxUser, mail))
 }
 
-// intParam は整数のパラメータ. 無いか整数でなければ def.
+// intParam は PHP の (int) と同じ規則の整数のパラメータ. 無ければ def, 先頭の数字だけを使い
+// ("10abc" は 10), 数字で始まらなければ 0. PHP 版で (int) にしていない id なども, MySQL が
+// 文字列を数値にするときに同じ規則で読むので, すべてこれにそろえる.
 func (f *form) intParam(name string, def int64) int64 {
-	n, err := strconv.ParseInt(strings.TrimSpace(f.Get(name)), 10, 64)
-	if err != nil {
-		return def
-	}
-	return n
-}
-
-// phpInt は PHP の (int) と同じ規則の整数のパラメータ. 無ければ def, 先頭の数字だけを使い
-// ("10abc" は 10), 数字で始まらなければ 0.
-func (f *form) phpInt(name string, def int64) int64 {
 	if !f.has(name) {
 		return def
 	}

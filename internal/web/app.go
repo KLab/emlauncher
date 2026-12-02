@@ -281,7 +281,7 @@ func (s *Server) appComment(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) appCommentPost(w http.ResponseWriter, r *http.Request) error {
-	f := formOf(r)
+	f := postFormOf(r)
 	app, err := s.appOf(r)
 	if err != nil {
 		return err
@@ -404,7 +404,7 @@ func (s *Server) appPreferences(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) appPreferencesUpdate(w http.ResponseWriter, r *http.Request) error {
-	f := formOf(r)
+	f := postFormOf(r)
 	app, err := s.appOf(r)
 	if err != nil {
 		return err
@@ -442,7 +442,7 @@ func (s *Server) appDeleteTags(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var ids []int64
-	for _, v := range formOf(r).Values["tags[]"] {
+	for _, v := range postFormOf(r).Values["tags[]"] {
 		if id, err := strconv.ParseInt(v, 10, 64); err == nil {
 			ids = append(ids, id)
 		}

@@ -443,7 +443,7 @@ func (s *Server) packageEdit(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) packageEditCommit(w http.ResponseWriter, r *http.Request) error {
-	f := formOf(r)
+	f := postFormOf(r)
 	pkg, _, err := s.packageOf(r)
 	if err != nil {
 		return err

@@ -44,7 +44,7 @@ services:
       E2E_S3_EXTERNAL_URL: http://localhost:${E2E_S3_PORT:-14566}
     # PHP 版のソースは e2e/env/php-src.sh で過去のコミットから取り出したもの (.work/php-src).
     # APP_ROOT は /srv/emlauncher. ディレクトリ名は memcached のキー接頭辞に入る
-    # (本番と同じ "emlauncher" にしている). config/ だけ E2E 用に差し替える.
+    # (Go 版の E2E 用の設定の cache_prefix もこれに合わせている). config/ だけ E2E 用に差し替える.
     volumes:
       - ../.work/php-src/initialize.php:/srv/emlauncher/initialize.php:ro
       - ../.work/php-src/web:/srv/emlauncher/web:ro

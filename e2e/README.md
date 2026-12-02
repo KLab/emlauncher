@@ -75,7 +75,7 @@ cd e2e && E2E_TARGET=systemd go test ./scenario/ -count=1
 
 | 変数 | 既定値 | 内容 |
 |---|---|---|
-| `E2E_TARGET` | `php` | `php` / `go`。PHP 版の既知バグの扱いを切り替える |
+| `E2E_TARGET` | `php` | `php` / `go` / `systemd`（Go 版を systemd の下で動かしたもの）。PHP 版の既知バグの扱いと接続先を切り替える |
 | `E2E_BASE_URL` | `http://localhost:18081` | テスト対象の URL |
 | `E2E_DB_DSN` | `emlauncher:emlauncher@tcp(localhost:13306)/emlauncher?charset=utf8mb4` | DB |
 | `E2E_STORAGE` | `local` | `local` / `s3` |

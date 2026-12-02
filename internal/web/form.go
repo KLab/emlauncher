@@ -19,7 +19,31 @@ const (
 	maxFormValues = 32 << 20
 	// maxFormFiles は 1 リクエストで受け付けるファイルの数 (PHP の max_file_uploads の既定値).
 	maxFormFiles = 20
+	// maxFormParts は multipart のパートの数の上限 (net/http の ReadForm と同じ).
+	maxFormParts = 1000
 )
+
+// fileRoutes はファイルを受け付ける URL (正規化した後のパス). それ以外ではファイルのパートを
+// 一時ファイルに書かずに断る.
+var fileRoutes = map[string]bool{
+	"/api/upload":                    true,
+	"/api/package_attach":            true,
+	"/ajax/upload_package_temporary": true,
+	"/package/attach":                true,
+}
+
+// onlyFileRoutes は, ファイルを受け付けない URL ではファイルを断り, 受け付ける URL では next で確かめる.
+func onlyFileRoutes(next fileCheck) fileCheck {
+	return func(r *http.Request, value func(string) (string, bool)) error {
+		if !fileRoutes[r.URL.Path] {
+			return badRequest("file upload is not accepted")
+		}
+		if next != nil {
+			return next(r, value)
+		}
+		return nil
+	}
+}
 
 // uploadedFile はリクエストで送られたファイル. 中身は一時ファイル (Path) に書いてある.
 type uploadedFile struct {
@@ -91,7 +115,7 @@ func parseForm(w http.ResponseWriter, r *http.Request, check fileCheck) (*form, 
 func (f *form) readMultipart(r *http.Request, mr *multipart.Reader, check fileCheck) error {
 	body := url.Values{}
 	valueBytes := 0
-	nfiles := 0
+	nfiles, nparts := 0, 0
 	value := func(name string) (string, bool) {
 		if v, ok := body[name]; ok && len(v) > 0 {
 			return v[0], true
@@ -108,6 +132,18 @@ func (f *form) readMultipart(r *http.Request, mr *multipart.Reader, check fileCh
 		}
 		if err != nil {
 			return badRequest("invalid multipart: " + err.Error())
+		}
+		if nparts++; nparts > maxFormParts {
+			return badRequest("too many parts")
+		}
+		// パートのヘッダ (名前を含む) も, 値と同じ上限に数える (空の値やファイルのパートも)
+		for k, vs := range p.Header {
+			for _, v := range vs {
+				valueBytes += len(k) + len(v)
+			}
+		}
+		if valueBytes > maxFormValues {
+			return badRequest("form values too large")
 		}
 		name := p.FormName()
 		if name == "" {

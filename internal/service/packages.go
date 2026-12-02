@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/KLab/emlauncher-go/internal/db"
@@ -152,12 +153,47 @@ func (s *Service) EditPackage(ctx context.Context, pkgID int64, e PackageEdit) (
 	return pkg, err
 }
 
-func setPackageTags(ctx context.Context, q *db.Queries, pkgID int64, tags []db.Tag) error {
-	if err := q.DeletePackageTags(ctx, pkgID); err != nil {
-		return err
-	}
+// insertPackageTags は新しいパッケージにタグを付ける (PHP 版と同じく INSERT だけ).
+func insertPackageTags(ctx context.Context, q *db.Queries, pkgID int64, tags []db.Tag) error {
 	for _, t := range tags {
 		if err := q.InsertPackageTag(ctx, db.InsertPackageTagParams{PackageID: pkgID, TagID: t.ID}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// setPackageTags はパッケージのタグを tags にする. 変わる行だけを主キーで消し・足す
+// (package_id での範囲の削除は, REPEATABLE READ では索引の隙間もロックし, 他のパッケージの
+// タグの INSERT を待たせるため).
+func setPackageTags(ctx context.Context, q *db.Queries, pkgID int64, tags []db.Tag) error {
+	current, err := q.ListTagsByPackage(ctx, pkgID)
+	if err != nil {
+		return err
+	}
+	has := func(ts []db.Tag, id int64) bool {
+		return slices.ContainsFunc(ts, func(t db.Tag) bool { return t.ID == id })
+	}
+	for _, t := range current {
+		if !has(tags, t.ID) {
+			if err := q.DeletePackageTag(ctx, db.DeletePackageTagParams{PackageID: pkgID, TagID: t.ID}); err != nil {
+				return err
+			}
+		}
+	}
+	var added []db.Tag
+	for _, t := range tags {
+		if !has(current, t.ID) {
+			added = append(added, t)
+		}
+	}
+	return insertPackageTags(ctx, q, pkgID, added)
+}
+
+// deletePackageTags はパッケージのタグをすべて外す (主キーで 1 行ずつ).
+func deletePackageTags(ctx context.Context, q *db.Queries, pkgID int64, tags []db.Tag) error {
+	for _, t := range tags {
+		if err := q.DeletePackageTag(ctx, db.DeletePackageTagParams{PackageID: pkgID, TagID: t.ID}); err != nil {
 			return err
 		}
 	}
@@ -196,7 +232,7 @@ func (s *Service) deletePackage(ctx context.Context, pkgID int64, unprotectedOnl
 		if deleted, err = s.detailIn(ctx, q, p); err != nil {
 			return err
 		}
-		if err := q.DeletePackageTags(ctx, p.ID); err != nil {
+		if err := deletePackageTags(ctx, q, p.ID, deleted.Tags); err != nil {
 			return err
 		}
 		if err := q.DeleteAttachedFilesByPackage(ctx, p.ID); err != nil {

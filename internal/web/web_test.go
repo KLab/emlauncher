@@ -341,3 +341,43 @@ func TestPasswordResetDisabled(t *testing.T) {
 		}
 	}
 }
+
+// ファイルを受け付けない URL では, ファイルのパートを一時ファイルに書かずに断る.
+func TestFilesOnlyOnFileRoutes(t *testing.T) {
+	h := newTestServer(t)
+	for _, p := range []string{"/qr/code", "/login/password", "/package/install"} {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		fw, _ := mw.CreateFormFile("file", "a.apk")
+		fw.Write([]byte("x"))
+		mw.Close()
+		r := httptest.NewRequest(http.MethodPost, p, &body)
+		r.Header.Set("Content-Type", mw.FormDataContentType())
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: status %d", p, w.Code)
+		}
+	}
+	allowed := onlyFileRoutes(nil)
+	for p, want := range map[string]bool{"/api/upload": true, "/package/attach": true, "/app/create": false, "/login/password": false} {
+		if got := allowed(httptest.NewRequest(http.MethodPost, p, nil), nil) == nil; got != want {
+			t.Errorf("%s: allowed = %v", p, got)
+		}
+	}
+}
+
+// パートの数に上限がある (空の値でも数える).
+func TestParseFormTooManyParts(t *testing.T) {
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	for range maxFormParts + 1 {
+		mw.WriteField("x", "")
+	}
+	mw.Close()
+	r := httptest.NewRequest(http.MethodPost, "/app/create", &body)
+	r.Header.Set("Content-Type", mw.FormDataContentType())
+	if _, err := parseForm(httptest.NewRecorder(), r, nil); err == nil {
+		t.Fatal("too many parts accepted")
+	}
+}

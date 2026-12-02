@@ -15,7 +15,7 @@ timezone: Asia/Tokyo
 
 # memcached のキー接頭辞. PHP 版の "{application_identifier}_{MFW_ENV}_{PHP を置いたディレクトリ名}_" と同じにする.
 # 違うと, 移行前に発行したインストールトークンが使えなくなる.
-cache_prefix: emlauncher_ec2_emlauncher_
+cache_prefix: emlauncher_myenv_emlauncher_
 
 # アップデート通知やパスワードリセットのメールの送信元.
 mail_sender: "EMLauncher <no-reply@example.com>"

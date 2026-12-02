@@ -88,3 +88,25 @@ func TestNewSendmail(t *testing.T) {
 		t.Fatalf("NewSendmail: %v %v", s, err)
 	}
 }
+
+// 長い件名 (全角 255 文字のアプリ名) でも, ヘッダの行は 78 文字以内で, 読むと元に戻る.
+func TestLongSubject(t *testing.T) {
+	subject := "New Comment to " + strings.Repeat("あ", 255)
+	b, err := Message{From: "a@example.com", To: []string{"b@example.com"}, Subject: subject, Body: "x"}.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(b), "\r\n") {
+		if len(line) > 78 {
+			t.Fatalf("line too long (%d): %q", len(line), line)
+		}
+	}
+	msg, err := mail.ReadMessage(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := new(mime.WordDecoder).DecodeHeader(msg.Header.Get("Subject"))
+	if err != nil || got != subject {
+		t.Fatalf("Subject = %q, %v", got, err)
+	}
+}
