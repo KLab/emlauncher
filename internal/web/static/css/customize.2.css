@@ -136,7 +136,7 @@ h2>.subtitle {
 }
 #package-list .info {
   font-size: xx-small;
-  display: inline-block;
+  display: block;
   padding-top: 2px;
 }
 
