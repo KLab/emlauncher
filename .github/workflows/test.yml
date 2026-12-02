@@ -31,7 +31,8 @@ jobs:
           docker run --rm -v "$PWD":/w -w /w sqlc/sqlc:1.27.0 generate
           git diff --exit-code -- internal/db
 
-  # E2E: PHP 版と Go 版を docker compose で起動してシナリオテストを流す (README の手順と同じ)
+  # E2E: Go 版を docker compose で起動してシナリオテストを流す. PHP 版は起動しない
+  # (PHP 版に対するテストと移行リハーサルは, e2e/README.md の手順で手元で流す).
   e2e:
     runs-on: ubuntu-24.04
     strategy:
@@ -43,11 +44,13 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: e2e/go.mod
-      - name: start PHP version (also used as DB, memcached, S3)
+      - name: start DB, memcached and S3
         run: e2e/env/up.sh ${{ matrix.storage }}
+        env:
+          E2E_WITHOUT_PHP: "1"
       - name: start Go version
         run: e2e/env/up-go.sh ${{ matrix.storage }}
-      - name: scenario tests (Go)
+      - name: scenario tests
         working-directory: e2e
         run: E2E_TARGET=go E2E_STORAGE=${{ matrix.storage }} go test ./scenario/ -count=1 -v
       - name: unit tests with DB, memcached and S3
@@ -58,9 +61,6 @@ jobs:
           EML_TEST_S3_ENDPOINT: http://localhost:14566
           EML_TEST_S3_BUCKET: emlauncher-e2e
         run: go test ./... -count=1
-      - name: migration rehearsal (PHP -> Go -> PHP)
-        if: matrix.storage == 'local'
-        run: e2e/migration/rehearse.sh local go
       - name: logs on failure
         if: failure()
         run: docker compose -f e2e/env/compose.yml --profile go logs --tail 200
