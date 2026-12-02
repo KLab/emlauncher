@@ -1,0 +1,66 @@
+name: test
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # ビルド, 静的チェック, 単体テスト (DB などを使うテストはスキップされる)
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          out="$(gofmt -l cmd internal e2e)"
+          if [ -n "$out" ]; then echo "$out"; exit 1; fi
+      - run: go vet ./...
+      - run: go test ./...
+      - name: e2e (vet only)
+        working-directory: e2e
+        run: go vet ./...
+      - name: sqlc generate is up to date
+        run: |
+          docker run --rm -v "$PWD":/w -w /w sqlc/sqlc:1.27.0 generate
+          git diff --exit-code -- internal/db
+
+  # E2E: PHP 版と Go 版を docker compose で起動してシナリオテストを流す (README の手順と同じ)
+  e2e:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        storage: [local, s3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: e2e/go.mod
+      - name: start PHP version (also used as DB, memcached, S3)
+        run: e2e/env/up.sh ${{ matrix.storage }}
+      - name: start Go version
+        run: e2e/env/up-go.sh ${{ matrix.storage }}
+      - name: scenario tests (Go)
+        working-directory: e2e
+        run: E2E_TARGET=go E2E_STORAGE=${{ matrix.storage }} go test ./scenario/ -count=1 -v
+      - name: unit tests with DB, memcached and S3
+        if: matrix.storage == 's3'
+        env:
+          EML_TEST_DB_HOST: 127.0.0.1
+          EML_TEST_MEMCACHED: 127.0.0.1:21211
+          EML_TEST_S3_ENDPOINT: http://localhost:14566
+          EML_TEST_S3_BUCKET: emlauncher-e2e
+        run: go test ./... -count=1
+      - name: migration rehearsal (PHP -> Go -> PHP)
+        if: matrix.storage == 'local'
+        run: e2e/migration/rehearse.sh local go
+      - name: logs on failure
+        if: failure()
+        run: docker compose -f e2e/env/compose.yml --profile go logs --tail 200
