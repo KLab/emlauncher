@@ -81,12 +81,10 @@ func newTestService(t *testing.T) *testEnv {
 		c = cache.New(addr, "emlauncher_unittest_"+randstr.New(8)+"_")
 	}
 	m := &fakeMailer{}
-	cfg := &config.Config{Location: loc, MailSender: "EMLauncher <no-reply@example.com>"}
+	cfg := &config.Config{Location: loc, Mail: config.Mail{Sender: "EMLauncher <no-reply@example.com>"}}
 	return &testEnv{
-		Service: New(Deps{
-			DB: sqlDB, Storage: storage.NewLocal(dir, "/files"), Cache: c, Mailer: m, Config: cfg,
-			Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		}),
+		Service: New(sqlDB, storage.NewLocal(dir, "/files"), c, m, nil, cfg,
+			slog.New(slog.NewTextHandler(io.Discard, nil))),
 		mail: m,
 		dir:  dir,
 	}

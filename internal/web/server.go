@@ -18,7 +18,6 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/KLab/emlauncher-go/internal/config"
-	"github.com/KLab/emlauncher-go/internal/pkgfile"
 	"github.com/KLab/emlauncher-go/internal/service"
 	"github.com/KLab/emlauncher-go/internal/storage"
 )
@@ -29,40 +28,32 @@ type Server struct {
 	sessions   *sessionCodec
 	templates  templates
 	static     fs.FS
-	localFiles *storage.Local // LocalFile を配信する場合
-	bundletool *pkgfile.Bundletool
+	localFiles *storage.Local // ローカルディスクのファイルを配信する場合
 	oauth      map[string]*oauthProvider
 	log        *slog.Logger
 }
 
-type Options struct {
-	Service *service.Service
-	Config  *config.Config
-	// Templates は templates/ の中身, Static は static/ の中身.
-	Templates fs.FS
-	Static    fs.FS
-	// LocalFiles を指定すると, その URL の接頭辞以下を配信する.
-	LocalFiles *storage.Local
-	Bundletool *pkgfile.Bundletool
-	Logger     *slog.Logger
-}
-
-func New(o Options) (*Server, error) {
-	ts, err := loadTemplates(o.Templates)
+// New は Server を作る. 保存先がローカルディスクで storage.local.serve なら, そのファイルも配信する.
+func New(svc *service.Service, cfg *config.Config, log *slog.Logger) (*Server, error) {
+	ts, err := loadTemplates(templateFiles())
 	if err != nil {
 		return nil, err
 	}
-	return &Server{
-		svc:        o.Service,
-		cfg:        o.Config,
-		sessions:   newSessionCodec(o.Config.Session.Secret),
-		templates:  ts,
-		static:     o.Static,
-		localFiles: o.LocalFiles,
-		bundletool: o.Bundletool,
-		oauth:      oauthProviders(o.Config.Login),
-		log:        o.Logger,
-	}, nil
+	s := &Server{
+		svc:       svc,
+		cfg:       cfg,
+		sessions:  newSessionCodec(cfg.Session.Secret),
+		templates: ts,
+		static:    staticFiles(),
+		oauth:     oauthProviders(cfg.Login),
+		log:       log,
+	}
+	if svc != nil && cfg.Storage.Local.Serve {
+		if l, ok := svc.LocalStorage(); ok {
+			s.localFiles = l
+		}
+	}
+	return s, nil
 }
 
 // Handler は URL とハンドラの対応.

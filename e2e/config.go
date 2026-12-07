@@ -46,18 +46,18 @@ func LoadConfig() Config {
 	baseURL := "http://localhost:18081"
 	batch := "docker compose -f " + compose + " exec -T php php /srv/emlauncher/batch/delete_old_packages.php -e e2e_" + storage + " -k {keep}"
 	goExec := "docker compose -f " + compose + " exec -T go"
-	pidFile := "/tmp/emlauncher.pid"
+	// Go 版の設定 (e2e/env/go/config.*.toml) の server.pid_file. systemd のユニットの PIDFile と同じ
+	pidFile := "/run/emlauncher/emlauncher.pid"
 	reload := "kill -HUP $(cat " + pidFile + ")"
 	mainPID := ""
 	switch target {
 	case "go":
 		baseURL = "http://localhost:18082"
-		batch = goExec + " delete-old-packages -config /etc/emlauncher/config.e2e_" + storage + ".yml -k {keep}"
+		batch = goExec + " delete-old-packages -config /etc/emlauncher/config.e2e_" + storage + ".toml -k {keep}"
 	case "systemd":
 		baseURL = "http://localhost:18083"
 		goExec = "docker compose -f " + compose + " exec -T systemd"
-		batch = goExec + " delete-old-packages -config /etc/emlauncher/config.yml -k {keep}"
-		pidFile = "/run/emlauncher/emlauncher.pid"
+		batch = goExec + " delete-old-packages -config /etc/emlauncher/config.toml -k {keep}"
 		reload = "systemctl reload emlauncher"
 		mainPID = "systemctl show -p MainPID --value emlauncher"
 	}
@@ -84,7 +84,7 @@ func LoadConfig() Config {
 		GoPIDFile:   env("E2E_GO_PIDFILE", pidFile),
 		GoReload:    env("E2E_GO_RELOAD", reload),
 		GoMainPID:   env("E2E_GO_MAINPID", mainPID),
-		GoConfig:    env("E2E_GO_CONFIG", filepath.Join(root, ".work", "go-runtime-config", "config.e2e_"+storage+".yml")),
+		GoConfig:    env("E2E_GO_CONFIG", filepath.Join(root, ".work", "go-runtime-config", "config.e2e_"+storage+".toml")),
 		TZ:          tz,
 	}
 }

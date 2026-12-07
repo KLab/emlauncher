@@ -16,7 +16,7 @@ import (
 	"github.com/KLab/emlauncher-go/internal/randstr"
 )
 
-// Local はローカルディスクの保存先 (設定 storage_class: LocalFile).
+// Local はローカルディスクの保存先 (設定 storage.type = "local").
 //
 // キー k のファイルは {dir}/{k}, URL は {urlPrefix}/{k}. URL に有効期限は無い.
 type Local struct {

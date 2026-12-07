@@ -1,4 +1,4 @@
-// Package cache は memcached に, 設定の接頭辞 (cache_prefix) を付けたキーで値を読み書きする.
+// Package cache は memcached に, 設定の接頭辞 (memcache.key_prefix) を付けたキーで値を読み書きする.
 //
 // 値はバイト列のまま扱う. PHP 版 (php-memcached) と値を共有するため, 文字列以外の形式
 // (PHP のシリアライズなど) は使わない.

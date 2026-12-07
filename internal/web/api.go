@@ -27,7 +27,7 @@ func (s *Server) requireAPIKey(next http.Handler) http.Handler {
 			return nil
 		}
 		key, ok := s.requestAPIKey(r)
-		if !ok && !s.cfg.APIKeyParamEnabled && formOf(r).has("api_key") {
+		if !ok && !s.cfg.API.KeyParamEnabled && formOf(r).has("api_key") {
 			return badRequest(apiKeyParamDisabled)
 		}
 		app, err := s.svc.GetAppByAPIKey(r.Context(), key)
@@ -90,7 +90,7 @@ func (s *Server) apiFileCheck(r *http.Request, value func(string) (string, bool)
 		return nil
 	}
 	key, has := value("api_key")
-	if !s.cfg.APIKeyParamEnabled {
+	if !s.cfg.API.KeyParamEnabled {
 		if has {
 			return badRequest(apiKeyParamDisabled)
 		}
@@ -106,12 +106,12 @@ func (s *Server) apiFileCheck(r *http.Request, value func(string) (string, bool)
 }
 
 // requestAPIKey は API キー. Authorization: Bearer ヘッダを優先し, 無ければ
-// (api_key_param_enabled なら) リクエストパラメータ api_key を使う.
+// (api.key_param_enabled なら) リクエストパラメータ api_key を使う.
 func (s *Server) requestAPIKey(r *http.Request) (string, bool) {
 	if key, ok := bearerKey(r); ok {
 		return key, true
 	}
-	if !s.cfg.APIKeyParamEnabled {
+	if !s.cfg.API.KeyParamEnabled {
 		return "", false
 	}
 	f := formOf(r)

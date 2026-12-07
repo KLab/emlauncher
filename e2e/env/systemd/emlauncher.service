@@ -10,9 +10,10 @@ StartLimitIntervalSec=0
 User=www-data
 RuntimeDirectory=emlauncher
 PIDFile=/run/emlauncher/emlauncher.pid
-ExecStart=/usr/local/bin/emlauncher -config /etc/emlauncher/config.yml -pid-file /run/emlauncher/emlauncher.pid
+# PIDFile は設定の server.pid_file (既定 /run/emlauncher/emlauncher.pid) と必ず同じにする
+ExecStart=/usr/local/bin/emlauncher -config /etc/emlauncher/config.toml
 ExecReload=/bin/sh -c 'kill -HUP $MAINPID'
-# 停止時は処理中のリクエスト (大きなアップロード) を待つ. emlauncher の -drain-timeout (既定 1h) に合わせる
+# 停止時は処理中のリクエスト (大きなアップロード) を待つ. 設定の server.drain_timeout (既定 1h) 以上にする
 TimeoutStopSec=1h
 Restart=always
 RestartSec=5s

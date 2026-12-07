@@ -197,7 +197,7 @@ func (s *Server) installURL(r *http.Request, pkg db.Package) (string, error) {
 			return "", err
 		}
 		scheme := ""
-		if s.cfg.EnableHTTPS {
+		if s.cfg.Server.ForceHTTPS {
 			scheme = "https"
 		}
 		plist := absURL(r, scheme, "/package/install_plist?"+url.Values{"id": {fmt.Sprint(pkg.ID)}, "t": {token}}.Encode())

@@ -14,7 +14,7 @@ import (
 	"github.com/KLab/emlauncher-go/internal/randstr"
 )
 
-// memcached のキー (cache_prefix の後ろ).
+// memcached のキー (memcache.key_prefix の後ろ).
 const (
 	installTokenPrefix = "pkg_install_token_" // PHP 版と共有する
 	plistTokenPrefix   = "ios_plist_token_"

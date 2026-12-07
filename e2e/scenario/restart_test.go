@@ -173,7 +173,7 @@ func TestGracefulRestartFailure(t *testing.T) {
 		t.Fatalf("read config: %v", err)
 	}
 	t.Cleanup(func() { os.WriteFile(e.Config.GoConfig, orig, 0o644) })
-	if err := os.WriteFile(e.Config.GoConfig, append(append([]byte{}, orig...), []byte("\nno_such_key: 1\n")...), 0o644); err != nil {
+	if err := os.WriteFile(e.Config.GoConfig, append(append([]byte{}, orig...), []byte("\n# 知らないキー (末尾の表に入る) で設定を壊す\nno_such_key = 1\n")...), 0o644); err != nil {
 		t.Fatal(err)
 	}
 

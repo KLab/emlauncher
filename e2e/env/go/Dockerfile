@@ -20,8 +20,9 @@ RUN set -x \
   && chmod 644 /emlauncher.keystore \
   && printf '#!/bin/sh\n# sendmail の代わりに, 送信されたメールを /mailbox にファイルとして保存する.\ncat > "/mailbox/$(date +%%s%%N)-$$.eml"\n' > /usr/local/bin/capture-mail \
   && chmod 755 /usr/local/bin/capture-mail \
-  && mkdir -p /mailbox /var/www/emlauncher
+  && mkdir -p /mailbox /var/www/emlauncher /run/emlauncher   && chmod 1777 /run/emlauncher
 COPY --from=build /out/ /usr/local/bin/
 # 無停止の再起動 (SIGHUP) ではプロセスが入れ替わるので, emlauncher は PID 1 にしない
-# (compose の init: true で tini を PID 1 にする). PID は /tmp/emlauncher.pid に書く.
-CMD ["sh", "-c", "emlauncher -config /etc/emlauncher/config.${E2E_ENV}.yml -pid-file /tmp/emlauncher.pid & while :; do sleep 3600; done"]
+# (compose の init: true で tini を PID 1 にする). PID は設定の server.pid_file (/run/emlauncher/emlauncher.pid) に書く.
+# 移行リハーサルでは www-data で動かすので, /run/emlauncher は誰でも書けるようにしている.
+CMD ["sh", "-c", "emlauncher -config /etc/emlauncher/config.${E2E_ENV}.toml & while :; do sleep 3600; done"]

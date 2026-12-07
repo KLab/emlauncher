@@ -1,5 +1,5 @@
-// Package bootstrap は設定から DB・ストレージ・memcached などを用意し, service.Service を作る.
-// HTTP サーバとバッチで共通.
+// Package bootstrap は設定から DB・ストレージ・memcached・メール・bundletool を用意して
+// service.Service を作る. HTTP サーバとバッチで共通.
 package bootstrap
 
 import (
@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -20,75 +19,62 @@ import (
 	"github.com/KLab/emlauncher-go/internal/storage"
 )
 
-// App は用意したもの. 使い終わったら Close する.
-type App struct {
-	Service    *service.Service
-	DB         *sql.DB
-	Storage    storage.Storage
-	LocalFiles *storage.Local // storage_class が LocalFile のとき
-	Bundletool *pkgfile.Bundletool
-}
-
-func (a *App) Close() error { return a.DB.Close() }
-
-// New は設定から App を作る. DB には接続しない (起動時に DB へ書き込まないことは移行手順の前提).
-func New(ctx context.Context, cfg *config.Config, log *slog.Logger) (*App, error) {
-	db, err := OpenDB(cfg)
+// NewService は設定から Service を作る. 使い終わったら Service.Close で DB の接続を閉じる.
+// DB には接続しない (起動時に DB へ書き込まないことは移行手順の前提. 繋がるかは Service.Ping で確かめる).
+func NewService(ctx context.Context, cfg *config.Config, log *slog.Logger) (*service.Service, error) {
+	st, err := newStorage(ctx, cfg, log)
 	if err != nil {
 		return nil, err
 	}
-	a := &App{DB: db}
-
-	switch cfg.StorageClass {
-	case config.StorageS3:
-		s, err := storage.NewS3(ctx, storage.S3Config{
-			Key: cfg.AWS.Key, Secret: cfg.AWS.Secret, Region: cfg.AWS.Region, Bucket: cfg.AWS.BucketName,
-			BaseURL: cfg.AWS.BaseURL, ExternalURL: cfg.AWS.ExternalURL, Logger: log,
-		})
-		if err != nil {
-			db.Close()
-			return nil, err
-		}
-		a.Storage = s
-	case config.StorageLocalFile:
-		l := storage.NewLocal(cfg.LocalFile.Path, cfg.LocalFile.URLPrefix)
-		a.Storage = l
-		if cfg.LocalFile.Serve {
-			a.LocalFiles = l
-		}
-	}
-
 	send, err := mailer.NewSendmail(cfg.Mail.Sendmail)
 	if err != nil {
-		db.Close()
 		return nil, err
 	}
-	a.Bundletool = &pkgfile.Bundletool{
-		Java:     strings.Fields(cfg.APKFile.Java),
-		Jar:      cfg.APKFile.Bundletool,
-		Keystore: cfg.APKFile.Keystore,
-		KSPass:   cfg.APKFile.KSPass,
-		KeyAlias: cfg.APKFile.KeyAlias,
-		KeyPass:  cfg.APKFile.KeyPass,
-		AAPT2:    cfg.APKFile.AAPT2,
-
-		MaxConcurrency: cfg.APKFile.MaxConcurrency,
-		Timeout:        time.Duration(cfg.APKFile.Timeout) * time.Second,
+	db, err := openDB(cfg)
+	if err != nil {
+		return nil, err
 	}
-	a.Service = service.New(service.Deps{
-		DB:         db,
-		Storage:    a.Storage,
-		Cache:      cache.New(cfg.Memcache.Addr(), cfg.CachePrefix),
-		Mailer:     send,
-		Bundletool: a.Bundletool,
-		Config:     cfg,
-		Logger:     log,
-	})
-	return a, nil
+	return service.New(db, st, cache.New(cfg.Memcache.Addr(), cfg.Memcache.KeyPrefix), send, newBundletool(cfg.Android), cfg, log), nil
 }
 
-// OpenDB は MySQL への接続 (プール) を作る. DATETIME は設定の TZ のローカル時刻として読み書きする.
-func OpenDB(cfg *config.Config) (*sql.DB, error) {
+func newStorage(ctx context.Context, cfg *config.Config, log *slog.Logger) (storage.Storage, error) {
+	switch cfg.Storage.Type {
+	case config.StorageS3:
+		s3 := cfg.Storage.S3
+		return storage.NewS3(ctx, storage.S3Config{
+			Key: s3.AccessKeyID, Secret: s3.SecretAccessKey, Region: s3.Region, Bucket: s3.Bucket,
+			BaseURL: s3.Endpoint, ExternalURL: s3.ExternalURL, Logger: log,
+		})
+	case config.StorageLocal:
+		return storage.NewLocal(cfg.Storage.Local.Path, cfg.Storage.Local.URLPrefix), nil
+	}
+	return nil, fmt.Errorf("unknown storage.type %q", cfg.Storage.Type)
+}
+
+func newBundletool(a config.Android) *pkgfile.Bundletool {
+	return &pkgfile.Bundletool{
+		Java:           a.Java,
+		Jar:            a.Bundletool,
+		Keystore:       a.Keystore,
+		KSPass:         bundletoolPassword(a.KeystorePassword, a.KeystorePasswordFile),
+		KeyAlias:       a.KeyAlias,
+		KeyPass:        bundletoolPassword(a.KeyPassword, a.KeyPasswordFile),
+		AAPT2:          a.AAPT2,
+		MaxConcurrency: a.MaxConcurrency,
+		Timeout:        a.Timeout.Duration,
+	}
+}
+
+// bundletoolPassword はパスワードを bundletool の形式 ("pass:..." / "file:...") にする.
+func bundletoolPassword(password, file string) string {
+	if file != "" {
+		return "file:" + file
+	}
+	return "pass:" + password
+}
+
+// openDB は MySQL への接続 (プール) を作る. DATETIME は設定の TZ のローカル時刻として読み書きする.
+func openDB(cfg *config.Config) (*sql.DB, error) {
 	mc := mysql.NewConfig()
 	mc.Net = "tcp"
 	mc.Addr = fmt.Sprintf("%s:%d", cfg.Database.Host, cfg.Database.Port)

@@ -42,20 +42,24 @@ curl -sLO https://github.com/google/bundletool/releases/download/1.17.2/bundleto
 keytool -genkeypair -keystore emlauncher-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias emlauncherkey
 ```
 
-キーストアのパスワード, ファイル名, エイリアス名は設定ファイルの `apkfile` に書きます.
-ARM64 のサーバで動かす場合は, bundletool に含まれる aapt2 が動かないので, ARM64 向けの aapt2 を用意して `apkfile.aapt2` に指定します.
-bundletool は内蔵の aapt2 を Java の一時ディレクトリ（既定は `/tmp`）に展開して実行します. `/tmp` が noexec でマウントされている場合は, `apkfile.java` に `-Djava.io.tmpdir=<実行可能なディレクトリ>` を付けてください（例: `java -Xmx2048m -Djava.io.tmpdir=/var/tmp`）.
+キーストアのパスワード, ファイル名, エイリアス名は設定ファイルの `[android]` に書きます.
+ARM64 のサーバで動かす場合は, bundletool に含まれる aapt2 が動かないので, ARM64 向けの aapt2 を用意して `android.aapt2` に指定します.
+bundletool は内蔵の aapt2 を Java の一時ディレクトリ（既定は `/tmp`）に展開して実行します. `/tmp` が noexec でマウントされている場合は, `android.java` に `-Djava.io.tmpdir=<実行可能なディレクトリ>` を足してください（例: `java = ["java", "-Xmx2048m", "-Djava.io.tmpdir=/var/tmp"]`）.
 
 ### 4. 設定
 
-[config.sample.yml](config.sample.yml) をコピーして環境に合わせて書き換えます（例: `/etc/emlauncher/config.yml`）. 主な項目:
+設定ファイルは TOML です. [config.sample.toml](config.sample.toml) をコピーして環境に合わせて書き換えます（例: `/etc/emlauncher/config.toml`. 各項目の説明は設定例のコメントにあります）. 知らないキーがあると起動しません. 時間は Go の形式（`"30s"`, `"10m"`, `"1h"`）で書きます. 主な項目:
 
 - `timezone`: DB の日時の TZ（空なら実行環境の TZ）
-- `database`, `memcache`
-- `storage_class`: `S3` / `LocalFile`. S3 のバケットは予め作成しておきます
-- `session.secret`: 長いランダムな文字列. 複数台で動かす場合は全台で同じ値にします
-- `login`: パスワードログイン, Google / AzureAD ログイン
-- `api_key_param_enabled`: API キーをリクエストパラメータ `api_key` でも受け付けるか（既定 `true`）. API キーは `Authorization: Bearer` ヘッダでも渡せます. クエリの API キーはアクセスログに残るので, 呼び出し側がヘッダに移行したら `false` にすることを勧めます
+- `[server]`: 待ち受けアドレス（`listen`）, サイトの URL（`base_url`）, PID ファイル（`pid_file`）, 終了・再起動のときに処理中のリクエストを待つ時間（`drain_timeout`）. `pid_file` は省略すると `/run/emlauncher/emlauncher.pid` で, systemd のユニットの `PIDFile` と必ず同じにします（違うと, 無停止の再起動の後に systemd が古いプロセスの PID を追います）. PID ファイルを書けない場所なら起動しません. systemd を使わずに手元で動かすときなどは `pid_file = ""` にすると書きません
+- `[database]`, `[memcache]`
+- `[storage]`: `type` は `"s3"` / `"local"`. S3 のバケットは予め作成しておきます
+- `[session]` の `secret`: 長いランダムな文字列. 複数台で動かす場合は全台で同じ値にします
+- `[login]`: パスワードログイン, Google / AzureAD ログイン. `allowed_mail_pattern` は Go の正規表現です
+- `[api]` の `key_param_enabled`: API キーをリクエストパラメータ `api_key` でも受け付けるか（既定 `true`）. API キーは `Authorization: Bearer` ヘッダでも渡せます. クエリの API キーはアクセスログに残るので, 呼び出し側がヘッダに移行したら `false` にすることを勧めます
+- `[android]`: bundletool（Android App Bundle から apk を作る）と keytool
+
+設定例の仮の値（`change-me-...`, `xxxxxxxx`）のままでは起動しません.
 
 ### 5. 起動
 
@@ -73,9 +77,10 @@ StartLimitIntervalSec=0
 User=emlauncher
 RuntimeDirectory=emlauncher
 PIDFile=/run/emlauncher/emlauncher.pid
-ExecStart=/opt/emlauncher/emlauncher -config /etc/emlauncher/config.yml -pid-file /run/emlauncher/emlauncher.pid
+# PIDFile は設定の server.pid_file (既定 /run/emlauncher/emlauncher.pid) と必ず同じにする
+ExecStart=/opt/emlauncher/emlauncher -config /etc/emlauncher/config.toml
 ExecReload=/bin/sh -c 'kill -HUP $MAINPID'
-# 停止時は処理中のリクエスト (大きなアップロード) を待つ. emlauncher の -drain-timeout (既定 1h) に合わせる
+# 停止時は処理中のリクエスト (大きなアップロード) を待つ. 設定の server.drain_timeout (既定 1h) 以上にする
 TimeoutStopSec=1h
 Restart=always
 RestartSec=5s
@@ -84,11 +89,11 @@ RestartSec=5s
 WantedBy=multi-user.target
 ```
 
-`listen`（既定 `127.0.0.1:8080`）で待ち受けます. Apache / nginx のリバースプロキシや ALB の裏に置いてください. ヘルスチェックは `/health` です.
+`server.listen`（既定 `127.0.0.1:8080`）で待ち受けます. Apache / nginx のリバースプロキシや ALB の裏に置いてください. ヘルスチェックは `/health` です.
 
-メールやリダイレクト, API の応答に書く URL は, 設定 `base_url`（例: `https://emlauncher.example.com`）があればそれで組み立てます. 未設定なら `X-Forwarded-Proto` / `X-Forwarded-Host`（無ければ `Host`）を見ます. `Host` などのヘッダはクライアントが自由に決められるので, `base_url` を設定することを勧めます（ALB は `X-Forwarded-Host` を付けません）.
+メールやリダイレクト, API の応答に書く URL は, 設定 `server.base_url`（例: `https://emlauncher.example.com`）があればそれで組み立てます. 未設定なら `X-Forwarded-Proto` / `X-Forwarded-Host`（無ければ `Host`）を見ます. `Host` などのヘッダはクライアントが自由に決められるので, `server.base_url` を設定することを勧めます（ALB は `X-Forwarded-Host` を付けません）.
 
-リバースプロキシを置かずに ALB から 80 番で直接受ける場合は, `listen: ":80"` にし, ユニットの `[Service]` に次の行を足します（root 以外のユーザは 1024 未満のポートで待ち受けられないため）. 無停止の再起動では待ち受けを新しいプロセスに引き継ぐので, そのままで動きます.
+リバースプロキシを置かずに ALB から 80 番で直接受ける場合は, `server.listen` を `":80"` にし, ユニットの `[Service]` に次の行を足します（root 以外のユーザは 1024 未満のポートで待ち受けられないため）. 無停止の再起動では待ち受けを新しいプロセスに引き継ぐので, そのままで動きます.
 
 ```ini
 AmbientCapabilities=CAP_NET_BIND_SERVICE
@@ -114,14 +119,14 @@ AmbientCapabilities=CAP_NET_BIND_SERVICE
 INSERT INTO user_pass (mail) VALUES ('your-name@example.com');
 ```
 
-Google / AzureAD ログインでは, `login.allowed_mailaddr_pattern` に一致するか `user_pass` に登録されたアカウントがログインできます.
+Google / AzureAD ログインでは, `login.allowed_mail_pattern` に一致するか `user_pass` に登録されたアカウントがログインできます.
 
 ### 7. 古いパッケージの削除（任意）
 
 保護されていないパッケージを, アプリごとに新しいものから指定数だけ残して削除します. cron などで実行します.
 
 ```sh
-/opt/emlauncher/delete-old-packages -config /etc/emlauncher/config.yml -k 100
+/opt/emlauncher/delete-old-packages -config /etc/emlauncher/config.toml -k 100
 ```
 
 ## 開発

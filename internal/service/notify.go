@@ -64,7 +64,7 @@ func (s *Service) notifyUpload(ctx context.Context, appID int64, d PackageDetail
 		return err
 	}
 	return s.mailer.Send(ctx, mailer.Message{
-		From:    s.cfg.MailSender,
+		From:    s.cfg.Mail.Sender,
 		To:      []string{s.cfg.MailBccRecipient()},
 		Bcc:     bcc,
 		Subject: "New Package Uploaded to " + app.Title,
@@ -93,7 +93,7 @@ func (s *Service) notifyComment(ctx context.Context, app db.Application, c db.Co
 		return err
 	}
 	return s.mailer.Send(ctx, mailer.Message{
-		From:    s.cfg.MailSender,
+		From:    s.cfg.Mail.Sender,
 		To:      owners,
 		Subject: "New Comment to " + app.Title,
 		Body:    body.String(),

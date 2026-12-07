@@ -80,10 +80,10 @@ func TestMessageBytesRejectsControlChars(t *testing.T) {
 }
 
 func TestNewSendmail(t *testing.T) {
-	if _, err := NewSendmail("  "); err == nil {
+	if _, err := NewSendmail(nil); err == nil {
 		t.Fatal("empty command accepted")
 	}
-	s, err := NewSendmail("/usr/sbin/sendmail -t -i")
+	s, err := NewSendmail([]string{"/usr/sbin/sendmail", "-t", "-i"})
 	if err != nil || len(s.command) != 3 {
 		t.Fatalf("NewSendmail: %v %v", s, err)
 	}

@@ -64,7 +64,7 @@ func (s *Server) qrCode(w http.ResponseWriter, r *http.Request) {
 func (s *Server) doc(w http.ResponseWriter, r *http.Request) error {
 	name := chi.URLParam(r, "page")
 	if name == "keystore" {
-		info, err := s.bundletool.KeystoreInfo(r.Context())
+		info, err := s.svc.KeystoreInfo(r.Context())
 		if err != nil {
 			s.log.Error("keystore info", "err", err)
 			info = err.Error()

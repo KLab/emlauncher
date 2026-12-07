@@ -42,20 +42,24 @@ curl -sLO https://github.com/google/bundletool/releases/download/1.17.2/bundleto
 keytool -genkeypair -keystore emlauncher-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias emlauncherkey
 ```
 
-Set the keystore password, file name and alias in `apkfile` of the config file.
-On ARM64 servers, the aapt2 bundled in bundletool does not work. Prepare an ARM64 aapt2 and set it to `apkfile.aapt2`.
-bundletool extracts its aapt2 into the Java temporary directory (default `/tmp`) and executes it. If `/tmp` is mounted with noexec, add `-Djava.io.tmpdir=<an executable directory>` to `apkfile.java` (e.g. `java -Xmx2048m -Djava.io.tmpdir=/var/tmp`).
+Set the keystore password, file name and alias in `[android]` of the config file.
+On ARM64 servers, the aapt2 bundled in bundletool does not work. Prepare an ARM64 aapt2 and set it to `android.aapt2`.
+bundletool extracts its aapt2 into the Java temporary directory (default `/tmp`) and executes it. If `/tmp` is mounted with noexec, add `-Djava.io.tmpdir=<an executable directory>` to `android.java` (e.g. `java = ["java", "-Xmx2048m", "-Djava.io.tmpdir=/var/tmp"]`).
 
 ### 4. Configuration
 
-Copy [config.sample.yml](config.sample.yml) and edit it for your environment (e.g. `/etc/emlauncher/config.yml`). Main items:
+The config file is TOML. Copy [config.sample.toml](config.sample.toml) and edit it for your environment (e.g. `/etc/emlauncher/config.toml`; each item is explained in the comments of the sample). Unknown keys are an error. Durations are written in the Go format (`"30s"`, `"10m"`, `"1h"`). Main items:
 
 - `timezone`: time zone of datetimes in the DB (empty: the environment's time zone)
-- `database`, `memcache`
-- `storage_class`: `S3` / `LocalFile`. Create the S3 bucket in advance
-- `session.secret`: a long random string. Use the same value on all servers
-- `login`: password login, Google / AzureAD login
-- `api_key_param_enabled`: whether to accept the API key as the `api_key` request parameter (default `true`). The API key can also be sent in the `Authorization: Bearer` header. Since an API key in a query string is recorded in access logs, setting this to `false` is recommended once clients have moved to the header
+- `[server]`: the listen address (`listen`), the site URL (`base_url`), the PID file (`pid_file`), and how long to wait for in-flight requests on stop / restart (`drain_timeout`). `pid_file` defaults to `/run/emlauncher/emlauncher.pid` and must be the same as `PIDFile` of the systemd unit (otherwise systemd tracks the old PID after a zero-downtime restart). EMLauncher does not start if it cannot write the PID file. To run it without systemd (e.g. locally), set `pid_file = ""` to write no PID file
+- `[database]`, `[memcache]`
+- `[storage]`: `type` is `"s3"` / `"local"`. Create the S3 bucket in advance
+- `secret` in `[session]`: a long random string. Use the same value on all servers
+- `[login]`: password login, Google / AzureAD login. `allowed_mail_pattern` is a Go regular expression
+- `key_param_enabled` in `[api]`: whether to accept the API key as the `api_key` request parameter (default `true`). The API key can also be sent in the `Authorization: Bearer` header. Since an API key in a query string is recorded in access logs, setting this to `false` is recommended once clients have moved to the header
+- `[android]`: bundletool (creates an apk from an Android App Bundle) and keytool
+
+EMLauncher does not start with the placeholder values of the sample (`change-me-...`, `xxxxxxxx`).
 
 ### 5. Run
 
@@ -73,9 +77,10 @@ StartLimitIntervalSec=0
 User=emlauncher
 RuntimeDirectory=emlauncher
 PIDFile=/run/emlauncher/emlauncher.pid
-ExecStart=/opt/emlauncher/emlauncher -config /etc/emlauncher/config.yml -pid-file /run/emlauncher/emlauncher.pid
+# PIDFile must be the same as server.pid_file in the config (default /run/emlauncher/emlauncher.pid)
+ExecStart=/opt/emlauncher/emlauncher -config /etc/emlauncher/config.toml
 ExecReload=/bin/sh -c 'kill -HUP $MAINPID'
-# Wait for in-flight requests (large uploads) on stop. Match -drain-timeout of emlauncher (default 1h)
+# Wait for in-flight requests (large uploads) on stop. Set this to server.drain_timeout in the config (default 1h) or longer
 TimeoutStopSec=1h
 Restart=always
 RestartSec=5s
@@ -84,11 +89,11 @@ RestartSec=5s
 WantedBy=multi-user.target
 ```
 
-EMLauncher listens on `listen` (default `127.0.0.1:8080`). Put it behind a reverse proxy (Apache / nginx) or an ALB. The health check path is `/health`.
+EMLauncher listens on `server.listen` (default `127.0.0.1:8080`). Put it behind a reverse proxy (Apache / nginx) or an ALB. The health check path is `/health`.
 
-Absolute URLs in mails, redirects and API responses are built from the config `base_url` (e.g. `https://emlauncher.example.com`) if set. Otherwise they are built from `X-Forwarded-Proto` / `X-Forwarded-Host` (or `Host`). Since clients can set these headers freely, setting `base_url` is recommended (an ALB does not add `X-Forwarded-Host`).
+Absolute URLs in mails, redirects and API responses are built from the config `server.base_url` (e.g. `https://emlauncher.example.com`) if set. Otherwise they are built from `X-Forwarded-Proto` / `X-Forwarded-Host` (or `Host`). Since clients can set these headers freely, setting `server.base_url` is recommended (an ALB does not add `X-Forwarded-Host`).
 
-To receive requests from an ALB directly on port 80 without a reverse proxy, set `listen: ":80"` and add the following line to `[Service]` of the unit (a non-root user cannot listen on ports below 1024). The zero-downtime restart hands the listening socket over to the new process, so it works as is.
+To receive requests from an ALB directly on port 80 without a reverse proxy, set `server.listen` to `":80"` and add the following line to `[Service]` of the unit (a non-root user cannot listen on ports below 1024). The zero-downtime restart hands the listening socket over to the new process, so it works as is.
 
 ```ini
 AmbientCapabilities=CAP_NET_BIND_SERVICE
@@ -114,14 +119,14 @@ For password login, register only the mail address in the `user_pass` table, and
 INSERT INTO user_pass (mail) VALUES ('your-name@example.com');
 ```
 
-For Google / AzureAD login, accounts matching `login.allowed_mailaddr_pattern` or registered in `user_pass` can log in.
+For Google / AzureAD login, accounts matching `login.allowed_mail_pattern` or registered in `user_pass` can log in.
 
 ### 7. Delete old packages (optional)
 
 Deletes unprotected packages, keeping the specified number of newest packages per application. Run it from cron etc.
 
 ```sh
-/opt/emlauncher/delete-old-packages -config /etc/emlauncher/config.yml -k 100
+/opt/emlauncher/delete-old-packages -config /etc/emlauncher/config.toml -k 100
 ```
 
 ## Development

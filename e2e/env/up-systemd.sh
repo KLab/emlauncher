@@ -11,7 +11,7 @@ export E2E_ENV="e2e_${storage}"
 if [ -z "${E2E_GO_CONFIG_DIR:-}" ]; then
 	# ディレクトリは作り直さない (他のコンテナがマウントしているため). ファイルだけ上書きする
 	mkdir -p ../.work/go-runtime-config
-	cp go/config.*.yml ../.work/go-runtime-config/
+	cp go/config.*.toml ../.work/go-runtime-config/
 fi
 
 docker compose -f compose.yml --profile systemd up -d --build --force-recreate --no-deps systemd

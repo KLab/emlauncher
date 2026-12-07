@@ -3,7 +3,6 @@ package web
 import (
 	"bytes"
 	"io"
-	"io/fs"
 	"log/slog"
 	"mime/multipart"
 	"net/http"
@@ -162,11 +161,7 @@ func TestParseFormMultipart(t *testing.T) {
 
 // テンプレートがすべて読める.
 func TestLoadTemplates(t *testing.T) {
-	sub, err := fs.Sub(Templates, "templates")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ts, err := loadTemplates(sub)
+	ts, err := loadTemplates(templateFiles())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,13 +182,7 @@ func TestPHPInt(t *testing.T) {
 
 func newTestServer(t *testing.T) http.Handler {
 	t.Helper()
-	tmpl, _ := fs.Sub(Templates, "templates")
-	static, _ := fs.Sub(Static, "static")
-	s, err := New(Options{
-		Config:    &config.Config{Session: config.Session{Secret: "0123456789abcdef"}, Location: time.UTC},
-		Templates: tmpl, Static: static,
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-	})
+	s, err := New(nil, &config.Config{Session: config.Session{Secret: "0123456789abcdef"}, Location: time.UTC}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +306,7 @@ func TestSitePath(t *testing.T) {
 
 // base_url を設定すると, Host / X-Forwarded-Host ではなくそれで URL を作る.
 func TestConfiguredBaseURL(t *testing.T) {
-	s := &Server{cfg: &config.Config{BaseURL: "https://emlauncher.example.com"}}
+	s := &Server{cfg: &config.Config{Server: config.Server{BaseURL: "https://emlauncher.example.com"}}}
 	var got string
 	h := s.withBaseURL(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = absURL(r, "", "/login") + " " + requestURL(r)
@@ -332,7 +321,7 @@ func TestConfiguredBaseURL(t *testing.T) {
 
 // パスワードログインを無効にしていれば, パスワードリセットも 404 (メールを送らない).
 func TestPasswordResetDisabled(t *testing.T) {
-	h := newTestServer(t) // login.enable_password は false
+	h := newTestServer(t) // login.password.enabled は false
 	for _, p := range []string{"/login/password_reminder", "/login/password_confirm", "/login/password_reset?key=x", "/login/password_commit"} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, p, nil))

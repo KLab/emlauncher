@@ -1,0 +1,56 @@
+# E2E テスト用 (S3). PHP 版 (e2e/env/php/config) と同じ DB・memcached・ストレージを使う.
+# 空にして, コンテナの環境変数 TZ を使う
+timezone = ""
+
+[server]
+listen = "0.0.0.0:8080"
+title_prefix = "[E2E Go] "
+# e2e/config.go の E2E_GO_PIDFILE の既定値, systemd のユニットの PIDFile と同じ
+pid_file = "/run/emlauncher/emlauncher.pid"
+
+[database]
+host = "db"
+port = 3306
+name = "emlauncher"
+user = "emlauncher"
+password = "emlauncher"
+
+[memcache]
+host = "memcached"
+port = 11211
+key_prefix = "emlauncher_e2e_s3_emlauncher_"
+
+[session]
+secret = "e2e-session-secret-0123456789"
+
+[login.password]
+enabled = true
+
+[mail]
+sender = "EMLauncher <no-reply@example.com>"
+bcc_to = "EMLauncher <bcc@example.com>"
+sendmail = ["/usr/local/bin/capture-mail", "-t", "-i"]
+
+[storage]
+type = "s3"
+
+[storage.s3]
+region = "ap-northeast-1"
+bucket = "emlauncher-e2e"
+access_key_id = "test"
+secret_access_key = "test"
+endpoint = "http://s3:4566"
+external_url = "http://localhost:14566"
+
+[package.size_warning_mb]
+ios = 150
+android = 100
+
+[android]
+# /tmp が noexec でも bundletool (内蔵の aapt2 を一時ディレクトリで実行する) が動くように
+java = ["java", "-Xmx1g", "-Djava.io.tmpdir=/var/tmp"]
+bundletool = "/bundletool.jar"
+keystore = "/emlauncher.keystore"
+keystore_password = "emlauncher"
+key_alias = "emlauncher"
+key_password = "emlauncher"

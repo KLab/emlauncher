@@ -34,7 +34,7 @@ func (s *Service) Authenticate(ctx context.Context, mail, password string) (bool
 }
 
 // CanLogin は外部の認証 (Google / AzureAD) で確かめたアカウントがログインできるか.
-// login.allowed_mailaddr_pattern に一致するか, user_pass に登録されていればよい.
+// login.allowed_mail_pattern に一致するか, user_pass に登録されていればよい.
 func (s *Service) CanLogin(ctx context.Context, mail string) (bool, error) {
 	if mail == "" {
 		return false, nil
@@ -77,7 +77,7 @@ func (s *Service) SendPasswordReset(ctx context.Context, mail string, resetURL f
 		return err
 	}
 	return s.mailer.Send(ctx, mailer.Message{
-		From:    s.cfg.MailSender,
+		From:    s.cfg.Mail.Sender,
 		To:      []string{mail},
 		Subject: "Reset password",
 		Body:    fmt.Sprintf("EMLauncher password reset URL:\n%s\n", resetURL(key)),

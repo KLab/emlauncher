@@ -98,7 +98,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		user = s.sessions.load(r).Mail
 	}
 	p := &page{
-		TitlePrefix: s.cfg.TitlePrefix,
+		TitlePrefix: s.cfg.Server.TitlePrefix,
 		LoginUser:   user,
 		Module:      module,
 		Action:      action,

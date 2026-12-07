@@ -3,6 +3,7 @@ module github.com/KLab/emlauncher-go
 go 1.26
 
 require (
+	github.com/BurntSushi/toml v1.5.0
 	github.com/aws/aws-sdk-go-v2 v1.32.5
 	github.com/aws/aws-sdk-go-v2/config v1.28.5
 	github.com/aws/aws-sdk-go-v2/credentials v1.17.46
@@ -16,7 +17,6 @@ require (
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/shogo82148/androidbinary v1.0.6
 	golang.org/x/image v0.21.0
-	gopkg.in/yaml.v3 v3.0.1
 	howett.net/plist v1.0.1
 )
 

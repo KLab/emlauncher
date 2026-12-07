@@ -55,28 +55,36 @@ type Service struct {
 	now        func() time.Time
 }
 
-type Deps struct {
-	DB         *sql.DB
-	Storage    storage.Storage
-	Cache      *cache.Cache
-	Mailer     Mailer
-	Bundletool *pkgfile.Bundletool
-	Config     *config.Config
-	Logger     *slog.Logger
-}
-
-func New(d Deps) *Service {
+// New は Service を作る. db は Close で閉じる.
+func New(sqlDB *sql.DB, st storage.Storage, c *cache.Cache, m Mailer, bt *pkgfile.Bundletool, cfg *config.Config, log *slog.Logger) *Service {
 	return &Service{
-		db:         d.DB,
-		q:          db.New(d.DB),
-		storage:    d.Storage,
-		cache:      d.Cache,
-		mailer:     d.Mailer,
-		bundletool: d.Bundletool,
-		cfg:        d.Config,
-		log:        d.Logger,
+		db:         sqlDB,
+		q:          db.New(sqlDB),
+		storage:    st,
+		cache:      c,
+		mailer:     m,
+		bundletool: bt,
+		cfg:        cfg,
+		log:        log,
 		now:        time.Now,
 	}
+}
+
+// Close は DB の接続を閉じる.
+func (s *Service) Close() error { return s.db.Close() }
+
+// Ping は DB に繋がるか確かめる.
+func (s *Service) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
+
+// LocalStorage は保存先がローカルディスクならそれを返す (EMLauncher が配信する場合に使う).
+func (s *Service) LocalStorage() (*storage.Local, bool) {
+	l, ok := s.storage.(*storage.Local)
+	return l, ok
+}
+
+// KeystoreInfo は AAB の署名に使うキーストアの情報 (keytool -list -v の出力).
+func (s *Service) KeystoreInfo(ctx context.Context) (string, error) {
+	return s.bundletool.KeystoreInfo(ctx)
 }
 
 // Now は DB に書く現在時刻 (設定の TZ, 秒単位).
@@ -109,7 +117,7 @@ func (s *Service) inTx(ctx context.Context, fn func(q *db.Queries) error) error 
 // inUploadTx はアップロード用のトランザクション. 設定 upload_lock_wait_timeout があれば,
 // その間だけロック待ちのタイムアウトを変える (大きなファイルを並列にアップロードする場合).
 func (s *Service) inUploadTx(ctx context.Context, fn func(q *db.Queries) error) error {
-	return s.inTxWithLockTimeout(ctx, s.cfg.UploadLockWaitTimeout, fn)
+	return s.inTxWithLockTimeout(ctx, lockWaitSeconds(s.cfg.Database.UploadLockWaitTimeout.Duration), fn)
 }
 
 func (s *Service) inTxWithLockTimeout(ctx context.Context, lockWaitTimeout int, fn func(q *db.Queries) error) (err error) {
@@ -166,4 +174,12 @@ func boolInt(b bool) int8 {
 		return 1
 	}
 	return 0
+}
+
+// lockWaitSeconds は innodb_lock_wait_timeout に渡す秒数 (切り上げ). 0 なら変えない.
+func lockWaitSeconds(d time.Duration) int {
+	if d <= 0 {
+		return 0
+	}
+	return int((d + time.Second - 1) / time.Second)
 }

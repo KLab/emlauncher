@@ -15,12 +15,12 @@
 
 ```
 go.mod                       モジュール github.com/KLab/emlauncher-go
-config.sample.yml            設定例
+config.sample.toml           設定例
 sqlc.yaml                    DB アクセスのコードの生成 (sqlc v1.27.0)
 cmd/emlauncher/              HTTP サーバ (tableflip による無停止の再起動)
 cmd/delete-old-packages/     古いパッケージの削除バッチ
 internal/
-  config/                    設定ファイル (YAML. 知らないキーはエラー), preg 形式の正規表現
+  config/                    設定ファイル (TOML. 知らないキーはエラー)
   db/                        sqlc が生成したコード. SQL は db/query/*.sql に書く
   service/                   業務処理 (アプリ, パッケージ, アップロード, インストール, コメント, ゲストパス,
                              ユーザ, 通知メール, バッチ). トランザクションとロックはここで扱う
@@ -69,12 +69,12 @@ docs/                        設計メモ, PHP 版からの移行手順
 ※ PHP 版はコード上は apk に `application/vnd.android.package-archive` などを指定していたが, aws-sdk-php の MultipartUploader がその設定を読まず, 実際にはすべて `application/octet-stream` で保存されていた. 既存のオブジェクトと揃えるため, Go 版もこれに合わせている.
 
 - ダウンロードは 60 分有効の署名付き URL. `ResponseContentDisposition: attachment; filename*=UTF-8''{元のファイル名をパーセントエンコード}`.
-- `aws.base_url` を指定したときは path-style. 署名付き URL の `base_url` の部分を `external_url` に置き換えて返す（サーバから見たエンドポイントとブラウザから見たエンドポイントが違う S3 互換ストレージ向け）.
-- **LocalFile**: 保存先は `rtrim(local_file.path, '/') + '/' + trim(key, '/')`, URL は `rtrim(url_prefix, '/') + '/' + key`. 有効期限なし. ディレクトリは 0755 で作る. Go 版が `url_prefix` 以下をローカルディスクから配信する（パストラバーサル対策あり）. `local_file.serve: false` なら Apache の Alias などに任せる.
+- `storage.s3.endpoint` を指定したときは path-style. 署名付き URL の `endpoint` の部分を `external_url` に置き換えて返す（サーバから見たエンドポイントとブラウザから見たエンドポイントが違う S3 互換ストレージ向け）.
+- **LocalFile**: 保存先は `rtrim(storage.local.path, '/') + '/' + trim(key, '/')`, URL は `rtrim(url_prefix, '/') + '/' + key`. 有効期限なし. ディレクトリは 0755 で作る. Go 版が `url_prefix` 以下をローカルディスクから配信する（パストラバーサル対策あり）. `storage.local.serve = false` なら Apache の Alias などに任せる.
 
 ## memcached
 
-キーの先頭には設定 `cache_prefix` が付く. PHP 版の `{application_identifier}_{env}_{PHP を置いたディレクトリ名}_` と同じにすると, インストールトークンを PHP 版と共有できる.
+キーの先頭には設定 `memcache.key_prefix` が付く. PHP 版の `{application_identifier}_{env}_{PHP を置いたディレクトリ名}_` と同じにすると, インストールトークンを PHP 版と共有できる.
 
 | キー | 値 | 有効期限 | PHP 版との互換 |
 |---|---|---|---|
@@ -94,7 +94,7 @@ JSON のキーは PHP 版と同じ. 数値フィールド（id, file_size など
 
 ## HTTP
 
-- URL は設定 `base_url` があればそれで, 無ければ `X-Forwarded-Proto` / `X-Forwarded-Host`（無ければ `Host`）を見て組み立てる（`enable_https`, リダイレクト, itms-services の plist URL）.
+- URL は設定 `server.base_url` があればそれで, 無ければ `X-Forwarded-Proto` / `X-Forwarded-Host`（無ければ `Host`）を見て組み立てる（`server.force_https`, リダイレクト, itms-services の plist URL）.
 - 大きなファイル（大きさの上限は設けない. PHP 版の基準の版は 10GB まで）のアップロードは, リクエストを一時ファイル（`TMPDIR`）に流し, S3 にはマルチパートアップロードで送る.
 - テンプレートと静的ファイルはバイナリに埋め込む. 更新は無停止の再起動で行う.
 
@@ -102,7 +102,7 @@ JSON のキーは PHP 版と同じ. 数値フィールド（id, file_size など
 
 `cloudflare/tableflip` を使う. SIGHUP（`systemctl reload`）を受けると, 新しいプロセスに待ち受けソケットを引き継ぎ, 古いプロセスは処理中のリクエストを終えてから終了する. 新しいプロセスは設定を読み直す. 起動に失敗したら古いプロセスが動き続ける. E2E テスト（`TestGracefulRestart*`, `TestSystemdStopStart`）で, Docker と systemd の両方で確認している.
 
-- systemd では, 古いプロセスが処理中のリクエストを終えるまでは `MainPID` は古いプロセスのまま. 古いプロセスが終了した時点で PID ファイルから新しいプロセスに移る. その後に新しいプロセスが異常終了しても `Restart=always` で再起動される. `systemctl stop` / `start` も効く.
+- systemd では, 古いプロセスが処理中のリクエストを終えるまでは `MainPID` は古いプロセスのまま. 古いプロセスが終了した時点で PID ファイルから新しいプロセスに移る. このためユニットの `PIDFile` と設定の `server.pid_file`（既定 `/run/emlauncher/emlauncher.pid`）は必ず同じにする. PID ファイルは新しいプロセスの起動が終わったとき（tableflip の Ready）に書くので, 書けない場所なら起動の最初に確かめて止める（`pid_file = ""` なら書かない）. その後に新しいプロセスが異常終了しても `Restart=always` で再起動される. `systemctl stop` / `start` も効く.
 - `systemctl reload` はシグナルを送った時点で成功を返す. 新しいプロセスの起動に失敗したかはログ（`upgrade failed`）で確認する.
 - 古いプロセスが処理中のリクエストを終えるまでは, 次の reload は何もしない（tableflip の仕様. ログに `upgrade failed err=already upgraded`）.
 - 古いプロセスが処理中のリクエストを終える前に新しいプロセスが異常終了すると, 古いプロセスが終了して systemd が再起動するまで待ち受けが無い（待ち受けを引き継ぐ方式の制約）.

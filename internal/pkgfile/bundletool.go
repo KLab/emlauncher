@@ -16,7 +16,7 @@ import (
 )
 
 // Bundletool は bundletool (Java) で Android App Bundle から universal APK を作る.
-// 設定 apkfile に対応する.
+// 設定 android に対応する.
 type Bundletool struct {
 	Java     []string // java コマンドとオプション (例: java -Xmx2048m)
 	Jar      string
@@ -75,7 +75,7 @@ func passwordArg(dir, name, v string) (string, error) {
 // UniversalAPK は aabPath から universal APK を作り, outPath に書く.
 func (b *Bundletool) UniversalAPK(ctx context.Context, aabPath, outPath string) error {
 	if len(b.Java) == 0 || b.Jar == "" {
-		return errors.New("bundletool: apkfile.java / apkfile.bundletool is not configured")
+		return errors.New("bundletool: android.java / android.bundletool is not configured")
 	}
 	release, err := b.acquireJava(ctx)
 	if err != nil {
@@ -174,7 +174,7 @@ func (b *Bundletool) KeystoreInfo(ctx context.Context) (string, error) {
 	case "file":
 		args = append(args, "-storepass:file", value)
 	default:
-		return "", errors.New(`keytool: apkfile.kspass must be "pass:..." or "file:..."`)
+		return "", errors.New(`keytool: the keystore password must be "pass:..." or "file:..."`)
 	}
 	cmd := exec.CommandContext(ctx, keytool, args...)
 	cmd.Env = env

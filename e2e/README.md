@@ -159,7 +159,7 @@ migration/rehearse.sh local php   # 移行先を PHP 版にする (リハーサ�
    - upload_post されずに残った一時ファイル
 3. **移行**: 移行先が `go` なら [docs/migration-from-php.md](../docs/migration-from-php.md) の手順どおりに行う
    - PHP 版のコンテナで `tools/export_php_config.php` を実行して Go 版の設定を書き出す（TZ, memcached の接頭辞, DB, ストレージなど）
-   - `listen` だけ環境に合わせて書き換える
+   - `server.listen` だけ環境に合わせて書き換える
    - PHP 版を止め, Go 版を **Apache と同じユーザ（www-data）** で起動する。authfile は同じホストにある前提でマウントする
    - 移行先が `php` ならコンテナを作り直すだけ
 4. **verify**（`E2E_MIGRATION_PHASE=verify`）

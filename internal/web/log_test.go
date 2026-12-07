@@ -2,7 +2,6 @@ package web
 
 import (
 	"bytes"
-	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -38,13 +37,7 @@ func TestLogURI(t *testing.T) {
 // panic したリクエストは 500 を返し, エラー (スタック付き) とアクセスログの両方に残る.
 func TestAccessLogRecoversPanic(t *testing.T) {
 	var buf bytes.Buffer
-	tmpl, _ := fs.Sub(Templates, "templates")
-	static, _ := fs.Sub(Static, "static")
-	s, err := New(Options{
-		Config:    &config.Config{Session: config.Session{Secret: "0123456789abcdef"}, Location: time.UTC},
-		Templates: tmpl, Static: static,
-		Logger: slog.New(slog.NewTextHandler(&buf, nil)),
-	})
+	s, err := New(nil, &config.Config{Session: config.Session{Secret: "0123456789abcdef"}, Location: time.UTC}, slog.New(slog.NewTextHandler(&buf, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

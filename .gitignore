@@ -1,5 +1,5 @@
 # ローカルの設定
-/config.yml
+/config.toml
 
 #intelliJ
 .idea/

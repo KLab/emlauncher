@@ -27,7 +27,7 @@ func TestRequestAPIKey(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := &Server{cfg: &config.Config{APIKeyParamEnabled: tt.paramEnabled}}
+			s := &Server{cfg: &config.Config{API: config.API{KeyParamEnabled: tt.paramEnabled}}}
 			r := httptest.NewRequest("GET", tt.url, nil)
 			if tt.auth != "" {
 				r.Header.Set("Authorization", tt.auth)

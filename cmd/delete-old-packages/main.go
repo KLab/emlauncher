@@ -1,6 +1,6 @@
 // delete-old-packages は古いパッケージを消すバッチ. cron などで実行する.
 //
-//	delete-old-packages -config /etc/emlauncher/config.yml -k 100
+//	delete-old-packages -config /etc/emlauncher/config.toml -k 100
 //
 // アプリごとに, 保護されていないパッケージを新しいものから -k 個だけ残して消す (ファイルも消す).
 package main
@@ -19,7 +19,7 @@ import (
 )
 
 func main() {
-	configPath := flag.String("config", "/etc/emlauncher/config.yml", "設定ファイル")
+	configPath := flag.String("config", "/etc/emlauncher/config.toml", "設定ファイル")
 	keep := flag.Int("k", 100, "アプリごとに残すパッケージの数")
 	dryRun := flag.Bool("n", false, "消さずに対象を表示する")
 	flag.Parse()
@@ -38,10 +38,10 @@ func run(configPath string, keep int, dryRun bool, log *slog.Logger) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	app, err := bootstrap.New(ctx, cfg, log)
+	svc, err := bootstrap.NewService(ctx, cfg, log)
 	if err != nil {
 		return err
 	}
-	defer app.Close()
-	return app.Service.DeleteOldPackages(ctx, keep, dryRun, os.Stdout)
+	defer svc.Close()
+	return svc.DeleteOldPackages(ctx, keep, dryRun, os.Stdout)
 }

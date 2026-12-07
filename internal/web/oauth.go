@@ -35,28 +35,28 @@ type oauthProvider struct {
 
 func oauthProviders(c config.Login) map[string]*oauthProvider {
 	m := map[string]*oauthProvider{}
-	if c.EnableGoogleAuth {
+	if c.Google.Enabled {
 		m["google"] = &oauthProvider{
 			label:        "Google",
 			authURL:      "https://accounts.google.com/o/oauth2/auth",
 			tokenURL:     "https://accounts.google.com/o/oauth2/token",
 			userInfoURL:  "https://www.googleapis.com/oauth2/v1/userinfo",
 			scope:        "https://www.googleapis.com/auth/userinfo.email",
-			clientID:     c.GoogleAppID,
-			clientSecret: c.GoogleAppSecret,
+			clientID:     c.Google.ClientID,
+			clientSecret: c.Google.ClientSecret,
 			mailField:    "email",
 			authParams:   url.Values{"approval_prompt": {"auto"}},
 		}
 	}
-	if c.EnableAzureADAuth {
+	if c.AzureAD.Enabled {
 		m["azuread"] = &oauthProvider{
 			label:        "AzureAD",
 			authURL:      "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize",
 			tokenURL:     "https://login.microsoftonline.com/organizations/oauth2/v2.0/token",
 			userInfoURL:  "https://graph.microsoft.com/v1.0/me",
 			scope:        "https://graph.microsoft.com/User.Read",
-			clientID:     c.AzureADAppID,
-			clientSecret: c.AzureADAppSecret,
+			clientID:     c.AzureAD.ClientID,
+			clientSecret: c.AzureAD.ClientSecret,
 			mailField:    "userPrincipalName",
 			tokenScope:   true,
 		}

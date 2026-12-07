@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"mime"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 )
@@ -28,13 +29,12 @@ type Sendmail struct {
 	command []string
 }
 
-// NewSendmail は空白で区切ったコマンドラインから Sendmail を作る.
-func NewSendmail(commandLine string) (*Sendmail, error) {
-	cmd := strings.Fields(commandLine)
-	if len(cmd) == 0 {
+// NewSendmail はコマンドとその引数から Sendmail を作る.
+func NewSendmail(command []string) (*Sendmail, error) {
+	if len(command) == 0 || command[0] == "" {
 		return nil, errors.New("mailer: empty sendmail command")
 	}
-	return &Sendmail{command: cmd}, nil
+	return &Sendmail{command: slices.Clone(command)}, nil
 }
 
 func (s *Sendmail) Send(ctx context.Context, m Message) error {

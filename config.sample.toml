@@ -1,0 +1,130 @@
+# EMLauncher の設定例 (TOML). 1 環境 1 ファイル (例: /etc/emlauncher/config.toml).
+# PHP 版の設定からは tools/export_php_config.php で作れる.
+# 知らないキーがあると起動しない. 時間は Go の形式 ("30s", "10m", "1h") で書く.
+# "change-me-..." と "xxxxxxxx" は仮の値. このままでは起動しないので書き換える.
+
+# DB の DATETIME を読み書きするときの TZ. 空なら実行環境の TZ (環境変数 TZ, /etc/localtime).
+# PHP 版の date.timezone と必ず同じにする (php -i | grep date.timezone で確認).
+timezone = "Asia/Tokyo"
+
+[server]
+# HTTP の待ち受けアドレス. Apache のリバースプロキシや ALB から受ける.
+# ALB から 80 番で直接受けるなら ":80" (systemd のユニットに AmbientCapabilities=CAP_NET_BIND_SERVICE が必要. README 参照).
+listen = "127.0.0.1:8080"
+# ブラウザから見たサイトの URL (スキームとホストだけ). メール, リダイレクト, API の応答などの URL をこれで作る.
+# 空なら X-Forwarded-Proto / X-Forwarded-Host (無ければ Host) から作る. Host はクライアントが決められるので設定を勧める.
+base_url = ""
+# true なら, ログイン画面などを HTTPS にリダイレクトする.
+force_https = false
+# 画面のタイトルの前に付ける文字列 (例: "[staging] ").
+title_prefix = ""
+# PID ファイル. 無停止の再起動 (SIGHUP) で新しいプロセスの PID に書き換わる.
+# systemd のユニットの PIDFile と必ず同じにする (違うと, 再起動の後に systemd が古い PID を追う).
+# 省略すると "/run/emlauncher/emlauncher.pid". 書けない場所なら起動しない.
+# systemd を使わずに手元で動かすときなどは "" にすると PID ファイルを書かない.
+pid_file = "/run/emlauncher/emlauncher.pid"
+# 終了・再起動のときに, 処理中のリクエスト (大きなアップロード) を待つ時間. "0s" なら上限なし.
+# systemd のユニットの TimeoutStopSec をこれ以上にする.
+drain_timeout = "1h"
+
+[database]
+host = "localhost"
+port = 3306
+name = "emlauncher"
+user = "emlauncher"
+password = "xxxxxxxx"
+# "user:password" が書かれたファイル (PHP 版の authfile と同じ). 指定すると user / password より優先する.
+# authfile = "/path/to/dbauth-file"
+# アップロード時の DB のロック待ちのタイムアウト. 大きなファイルを並列にアップロードして
+# ロック待ちがタイムアウトする場合に設定する. "0s" なら DB の設定 (innodb_lock_wait_timeout) のまま.
+upload_lock_wait_timeout = "0s"
+
+[memcache]
+host = "localhost"
+port = 11211
+# キーの接頭辞. PHP 版の "{application_identifier}_{MFW_ENV}_{PHP を置いたディレクトリ名}_" と同じにする.
+# 違うと, 移行前に発行したインストールトークンが使えなくなる.
+key_prefix = "emlauncher_myenv_emlauncher_"
+
+[session]
+# Cookie セッションの署名鍵. 長いランダムな文字列 (16 文字以上) にする. 複数台構成では全台で同じ値にする.
+secret = "change-me-to-a-long-random-string"
+
+[login]
+# Google / AzureAD でログインできるメールアドレス (Go の正規表現). これに一致しなくても,
+# user_pass テーブルに登録されたアドレスはログインできる.
+allowed_mail_pattern = '@example\.com$'
+
+[login.password]
+# メールアドレスとパスワードでのログイン (パスワードリセットを含む).
+enabled = true
+
+[login.google]
+enabled = false
+client_id = "xxxxxxxx.apps.googleusercontent.com"
+client_secret = "xxxxxxxx"
+
+[login.azuread]
+enabled = false
+client_id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+client_secret = "xxxxxxxx"
+
+[api]
+# API キーをリクエストパラメータ api_key (クエリ文字列, フォーム) で受け付けるか.
+# クエリ文字列はアクセスログなどに残るので, 呼び出し側が Authorization: Bearer ヘッダに
+# 移行したら false にすることを勧める. false ならヘッダ以外で渡された api_key は 400 になる.
+key_param_enabled = true
+
+[mail]
+# アップデート通知やパスワードリセットのメールの送信元.
+sender = "EMLauncher <no-reply@example.com>"
+# メールを Bcc で送るときの To. 空なら sender.
+bcc_to = "EMLauncher <bcc@example.com>"
+# メッセージを標準入力に渡すコマンドとその引数 (sendmail -t 形式).
+sendmail = ["/usr/sbin/sendmail", "-t", "-i"]
+
+[storage]
+# 保存先: "s3" (Amazon S3 / S3 互換) か "local" (ローカルディスク).
+type = "s3"
+
+[storage.s3]
+region = "ap-northeast-1"
+# バケットは予め作っておく.
+bucket = "emlauncher"
+# 空なら IAM ロールなど既定の認証情報を使う.
+access_key_id = ""
+secret_access_key = ""
+# S3 互換ストレージ (LocalStack など) を使う場合のみ. 指定すると path-style になる.
+# endpoint = "http://localstack:4566"
+# ブラウザに返す URL の endpoint の部分を置き換える (サーバとブラウザで見えるアドレスが違う場合).
+# external_url = "http://localhost:4566"
+
+[storage.local]
+path = "/path/to/directory"
+url_prefix = "/files"
+# true なら EMLauncher が url_prefix 以下を配信する. false なら Apache の Alias などに任せる.
+serve = true
+
+# AppStore, Google Play での制限ファイルサイズ (MB). これを超えるパッケージに警告を出す. 0 なら出さない.
+[package.size_warning_mb]
+ios = 150
+android = 100
+
+# Android App Bundle (aab) から apk を作る bundletool と, キーストアの表示 (keytool).
+[android]
+# java のコマンドとオプション. bundletool は内蔵の aapt2 を一時ディレクトリに展開して実行するので,
+# /tmp が noexec の場合は "-Djava.io.tmpdir=<実行可能なディレクトリ>" を付ける.
+java = ["java", "-Xmx2048m"]
+bundletool = "/path/to/bundletool.jar"
+keystore = "/path/to/keystore.jks"
+key_alias = "emlauncherkey"
+# パスワードの代わりに, パスワードを書いたファイルを keystore_password_file / key_password_file で指定できる.
+keystore_password = "xxxxxxxx"
+key_password = "xxxxxxxx"
+# ARM64 のサーバなど, bundletool に含まれる aapt2 が動かない場合に指定する.
+# aapt2 = "/path/to/aapt2"
+# 同時に動かす Java (bundletool, keytool) の数の上限. 0 なら上限なし.
+# Java は 1 つあたり -Xmx 程度のメモリを使うので, メモリが足りない場合に設定する.
+max_concurrency = 0
+# bundletool の実行時間の上限. "0s" なら上限なし.
+timeout = "0s"

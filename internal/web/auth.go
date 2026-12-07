@@ -23,7 +23,7 @@ func (s *Server) requireLogin(next http.Handler) http.Handler {
 
 func (s *Server) redirectToLogin(w http.ResponseWriter, r *http.Request, sess *session) {
 	scheme := ""
-	if s.cfg.EnableHTTPS {
+	if s.cfg.Server.ForceHTTPS {
 		scheme = "https"
 	}
 	if r.Method == http.MethodGet {
@@ -88,18 +88,18 @@ type loginData struct {
 }
 
 func (s *Server) loginIndex(w http.ResponseWriter, r *http.Request) error {
-	if s.cfg.EnableHTTPS && requestScheme(r) != "https" {
+	if s.cfg.Server.ForceHTTPS && requestScheme(r) != "https" {
 		return redirect(w, r, absURL(r, "https", "/login"))
 	}
 	return s.renderOK(w, r, "login/index", loginData{
-		EnablePassword:    s.cfg.Login.EnablePassword,
-		EnableGoogleAuth:  s.cfg.Login.EnableGoogleAuth,
-		EnableAzureADAuth: s.cfg.Login.EnableAzureADAuth,
+		EnablePassword:    s.cfg.Login.Password.Enabled,
+		EnableGoogleAuth:  s.cfg.Login.Google.Enabled,
+		EnableAzureADAuth: s.cfg.Login.AzureAD.Enabled,
 	})
 }
 
 func (s *Server) loginPassword(w http.ResponseWriter, r *http.Request) error {
-	if !s.cfg.Login.EnablePassword {
+	if !s.cfg.Login.Password.Enabled {
 		return errNotFound
 	}
 	f := formOf(r)
@@ -115,7 +115,7 @@ func (s *Server) loginPassword(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) passwordReminder(w http.ResponseWriter, r *http.Request) error {
-	if !s.cfg.Login.EnablePassword {
+	if !s.cfg.Login.Password.Enabled {
 		// パスワードログインを無効にしていれば, リセット (メールの送信) もしない
 		return errNotFound
 	}
@@ -123,7 +123,7 @@ func (s *Server) passwordReminder(w http.ResponseWriter, r *http.Request) error 
 }
 
 func (s *Server) passwordConfirm(w http.ResponseWriter, r *http.Request) error {
-	if !s.cfg.Login.EnablePassword {
+	if !s.cfg.Login.Password.Enabled {
 		// パスワードログインを無効にしていれば, リセット (メールの送信) もしない
 		return errNotFound
 	}
@@ -137,7 +137,7 @@ func (s *Server) passwordConfirm(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) passwordReset(w http.ResponseWriter, r *http.Request) error {
-	if !s.cfg.Login.EnablePassword {
+	if !s.cfg.Login.Password.Enabled {
 		// パスワードログインを無効にしていれば, リセット (メールの送信) もしない
 		return errNotFound
 	}
@@ -152,7 +152,7 @@ func (s *Server) passwordReset(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) passwordCommit(w http.ResponseWriter, r *http.Request) error {
-	if !s.cfg.Login.EnablePassword {
+	if !s.cfg.Login.Password.Enabled {
 		// パスワードログインを無効にしていれば, リセット (メールの送信) もしない
 		return errNotFound
 	}

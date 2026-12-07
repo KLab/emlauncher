@@ -136,10 +136,10 @@ const (
 // withBaseURL は設定 base_url を context に入れる (requestScheme / requestHost がヘッダより優先する).
 // Host / X-Forwarded-Host はクライアントが決められるので, メールなどに書く URL を偽らせないため.
 func (s *Server) withBaseURL(next http.Handler) http.Handler {
-	if s.cfg.BaseURL == "" {
+	if s.cfg.Server.BaseURL == "" {
 		return next
 	}
-	u, err := url.Parse(s.cfg.BaseURL)
+	u, err := url.Parse(s.cfg.Server.BaseURL)
 	if err != nil {
 		panic("base_url: " + err.Error()) // config で検証済み
 	}
